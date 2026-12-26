@@ -206,3 +206,5 @@ Cada entrada: opções, escolha e motivo.
 - Os marcadores do ritmo piscam sem parar, então há uma caixa para pará-los. Com movimento reduzido eles nem começam.
 - Fontes Sofia Sans e Sofia Sans Extra Condensed, OFL 1.1, de `google/fonts`, recortadas para latim. A licença de cada uma está em `page/fonts/`.
 - O aviso da loja cita a 1.0.1, lida na API do Marketplace em 26/12/2026. Quando a 1.0.2 for publicada, a seção "Instalar pelo arquivo" muda.
+- Título da dobra em três linhas, não quatro: as três têm quase a mesma largura e deixam texto e botões na primeira tela em 1440 x 900.
+- A lista do que o painel faz não tem número, porque não há ordem entre os itens. Só os passos da instalação são numerados.

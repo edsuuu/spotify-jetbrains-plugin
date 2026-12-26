@@ -17,12 +17,10 @@
   --band: light-dark(#FFDD00, #1F1C10);
   --ink: light-dark(#14120B, #F6F1DF);
   --display: light-dark(#14120B, #FFDD00);
-  --soft: light-dark(#575033, #B5AD88);
   --rule: light-dark(#14120B, #8A8260);
   --mat: light-dark(#14120B, #FFDD00);
   --on-mat: light-dark(#F6F1DF, #14120B);
   --on-mat-strong: light-dark(#FFDD00, #14120B);
-  --error: light-dark(#A3121F, #FF8E7A);
   --focus: light-dark(#14120B, #FFDD00);
 
   --display-font: "Sofia Sans Extra Condensed", "Arial Narrow", Impact, sans-serif;
