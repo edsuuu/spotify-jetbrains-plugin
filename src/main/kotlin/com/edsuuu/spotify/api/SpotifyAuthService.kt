@@ -289,10 +289,9 @@ class SpotifyAuthService : Disposable {
         val request = HttpRequest.newBuilder()
             .uri(URI.create(SpotifyUrls.token))
             .header("Content-Type", "application/x-www-form-urlencoded")
-            .timeout(Duration.ofSeconds(20))
             .POST(HttpRequest.BodyPublishers.ofString(form))
             .build()
-        val response = http.send(request, HttpResponse.BodyHandlers.ofString())
+        val response = http.sendWithin(request, HttpResponse.BodyHandlers.ofString())
         return gson.fromJson(response.body(), TokenResponse::class.java)
             ?: throw IOException("Resposta de token vazia (${response.statusCode()})")
     }
@@ -359,18 +358,49 @@ class SpotifyAuthService : Disposable {
         exchange.responseBody.use { it.write(bytes) }
     }
 
+    /** Cores do editor da IDE, claro e escuro. A barra é a de progresso: cheia no sucesso, parada no meio no erro. */
     private fun callbackPage(ok: Boolean, message: String): String {
-        val title = if (ok) "Tudo certo! 🎧" else "Ops…"
+        val title = if (ok) "Tudo certo" else "Login não concluído"
+        val nextStep =
+            if (ok) "Você já pode fechar esta aba e voltar à sua IDE."
+            else "Volte à sua IDE e clique em Conectar ao Spotify para tentar de novo."
         return """
-            <!doctype html><html lang="pt-br"><head><meta charset="utf-8">
-            <title>Spotify Player</title></head>
-            <body style="font-family:-apple-system,Segoe UI,sans-serif;background:#121212;color:#fff;
-            display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
-            <div style="text-align:center">
-            <h1 style="color:#1DB954">$title</h1>
+            <!doctype html>
+            <html lang="pt-BR">
+            <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta name="color-scheme" content="light dark">
+            <title>$title - Spotify Player</title>
+            <style>
+            :root { color-scheme: light dark; --page: #f7f8fa; --text: #1e1f22; --muted: #5a5d6b; --track: #d3d5db;
+              --ok: #117a37; --error: #b3261e; }
+            @media (prefers-color-scheme: dark) {
+              :root { --page: #1e1f22; --text: #dfe1e5; --muted: #a8adbd; --track: #43454a; --ok: #1db954; --error: #f2837a; }
+            }
+            * { box-sizing: border-box; margin: 0; }
+            body { min-height: 100vh; display: flex; flex-direction: column; justify-content: center;
+              background: var(--page); color: var(--text); overflow-wrap: anywhere;
+              font: clamp(1.125rem, 1rem + .6vw, 1.625rem)/1.5 system-ui, "Segoe UI", sans-serif; }
+            .bar { height: clamp(6px, .6vw, 10px); background: var(--track); }
+            .bar::before { content: ""; display: block; height: 100%; }
+            .ok::before { width: 100%; background: var(--ok); }
+            .error::before { width: 38%; background: var(--error); }
+            main { width: 100%; max-width: 72rem; margin: 0 auto; padding: clamp(2rem, 5vw, 4.5rem) clamp(1.25rem, 5vw, 4rem); }
+            h1 { font-size: clamp(2.25rem, 1.25rem + 5vw, 6rem); line-height: 1.05; letter-spacing: -.02em; text-wrap: balance; }
+            p { max-width: 38em; margin-top: 1em; }
+            p + p { margin-top: .5em; color: var(--muted); }
+            </style>
+            </head>
+            <body>
+            <div class="bar ${if (ok) "ok" else "error"}" aria-hidden="true"></div>
+            <main>
+            <h1>$title</h1>
             <p>${StringUtil.escapeXmlEntities(message)}</p>
-            <p style="opacity:.6">Você já pode fechar esta aba e voltar à sua IDE.</p>
-            </div></body></html>
+            <p>$nextStep</p>
+            </main>
+            </body>
+            </html>
         """.trimIndent()
     }
 
