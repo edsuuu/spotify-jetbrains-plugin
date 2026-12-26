@@ -44,8 +44,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Última correção de cada linha; uma IDE por trabalho, por causa do disco do executor.
-        ide: ['2026.1.5.3', '2026.2.7', '2026.3.2']
+        # Uma IDE por trabalho, por causa do disco do executor. Última correção de cada linha, mais
+        # 2026.1.5 e 2026.2.2, onde o Marketplace apontou um uso depreciado a mais na 1.0.1.
+        ide: ['2026.1.5', '2026.1.5.3', '2026.2.2', '2026.2.7', '2026.3.2']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
