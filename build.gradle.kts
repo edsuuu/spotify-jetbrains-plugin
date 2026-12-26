@@ -1,3 +1,4 @@
+import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
 plugins {
@@ -16,12 +17,14 @@ repositories {
     }
 }
 
+val platformVersion = providers.gradleProperty("platformVersion").orNull
+val verifyIde = providers.gradleProperty("verifyIde").orNull
 val localIdePath = providers.gradleProperty("localIdePath")
     .getOrElse("${System.getProperty("user.home")}/Applications/PhpStorm.app")
 
 dependencies {
     intellijPlatform {
-        local(file(localIdePath))
+        if (platformVersion == null) local(file(localIdePath)) else intellijIdea(platformVersion)
         pluginVerifier()
         testFramework(TestFrameworkType.Platform)
     }
@@ -34,6 +37,11 @@ intellijPlatform {
         ideaVersion {
             sinceBuild = "261"
             untilBuild = provider { null }
+        }
+    }
+    pluginVerification {
+        ides {
+            verifyIde?.let { create(IntelliJPlatformType.IntellijIdea, it) }
         }
     }
     sandboxContainer = layout.projectDirectory.dir("idea-sandbox")
