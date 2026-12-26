@@ -76,7 +76,7 @@
       <li><h3>Tocar e pausar</h3><p>Um botão. Com o foco nele, a barra de espaço aciona.</p></li>
       <li><h3>Voltar e avançar</h3><p>Faixa anterior e próxima.</p></li>
       <li><h3>Embaralhar</h3><p>Liga e desliga o modo aleatório. A ordem aleatória inteligente é só detectada: o Spotify não permite ativar esse modo de fora do aplicativo dele.</p></li>
-      <li><h3>Ver a fila</h3><p>As próximas faixas, com capa. Clique ou Enter toca a faixa escolhida sem desfazer a fila.</p></li>
+      <li><h3>Ver a fila</h3><p>As próximas faixas, com capa. Clique ou Enter toca a faixa escolhida e, quando ela é do álbum ou da playlist atual, continua dali. Fora deles, toca só ela.</p></li>
       <li><h3>Favoritar</h3><p>O coração salva e remove a faixa atual. O mesmo comando está no menu de contexto da fila.</p></li>
       <li><h3>Barra de estado</h3><p>A faixa atual aparece no rodapé da IDE, cortada em 30 caracteres. O clique abre o painel.</p></li>
     </ul>
@@ -111,11 +111,11 @@
 
   <section class="block rhythm" id="ritmo">
     <h2>Uma consulta para a IDE inteira</h2>
-    <p class="lead">Todos os projetos abertos dividem a mesma consulta ao Spotify. Ela acelera quando o painel está à vista e para quando ninguém está olhando.</p>
+    <p class="lead">Todos os projetos abertos dividem a mesma consulta ao Spotify. Ela acelera com o painel aberto em algum deles e só para com o painel fechado e o item da barra de estado desligado em todos.</p>
     <dl class="cadence">
       <div class="every-1"><dt>Painel aberto</dt><dd>a cada 1&nbsp;s</dd></div>
       <div class="every-5"><dt>Só a barra de estado</dt><dd>a cada 5&nbsp;s</dd></div>
-      <div><dt>Nada à vista</dt><dd>parada</dd></div>
+      <div><dt>Painel fechado e item da barra desligado</dt><dd>parada</dd></div>
     </dl>
     <label class="pause"><input type="checkbox" id="pause">Parar os marcadores</label>
     <div class="backoff">
@@ -137,10 +137,10 @@
     <ol class="steps" role="list">
       <li>
         <h3>Baixe o arquivo</h3>
-        <p>Na <a href="https://github.com/edsuuu/spotify-jetbrains-plugin/actions/workflows/verificar.yml?query=branch%3Amain">página do workflow Verificar</a>, abra a execução mais recente da branch <code>main</code> e baixe o artefato <code>plugin</code>. É preciso estar conectado ao GitHub, que guarda o artefato por 90 dias.</p>
+        <p>Na <a href="https://github.com/edsuuu/spotify-jetbrains-plugin/actions/workflows/verificar.yml?query=branch%3Amain+event%3Apush+is%3Asuccess">página do workflow Verificar</a>, abra a execução mais recente com o sinal verde e baixe o artefato <code>plugin</code>. É preciso estar conectado ao GitHub, que guarda o artefato por 90 dias.</p>
         <p>Dentro dele está o <code>edsuuu-1.0.2.zip</code>: não descompacte esse.</p>
-        <p>Pelo terminal, o GitHub CLI já entrega o ZIP certo:</p>
-        <div class="command"><pre tabindex="0" role="region" aria-label="Comando para baixar o plugin"><code>gh run download -R edsuuu/spotify-jetbrains-plugin -n plugin</code></pre></div>
+        <p>Pelo terminal, o GitHub CLI acha essa execução e entrega o ZIP direto:</p>
+        <div class="command"><pre><code>gh run download -R edsuuu/spotify-jetbrains-plugin -n plugin $(gh run list -R edsuuu/spotify-jetbrains-plugin -w verificar.yml -b main -e push -s success -L 1 --json databaseId -q '.[].databaseId')</code></pre></div>
       </li>
       <li>
         <h3>Instale na IDE</h3>
@@ -158,6 +158,7 @@
           <img class="on-light" src="media/configuracoes-claro.png" width="620" height="300" loading="lazy" alt="Configurações do plugin: campos Client ID e Redirect URI, botões Conectar ao Spotify e Desconectar, e o estado Não conectado.">
           <img class="on-dark" src="media/configuracoes-escuro.png" width="620" height="300" loading="lazy" alt="Configurações do plugin no tema escuro: campos Client ID e Redirect URI, botões Conectar ao Spotify e Desconectar, e o estado Não conectado.">
         </div>
+        <p class="swipe">Deslize a imagem para ver o resto.</p>
         <p>O plugin não pede client secret. O token de renovação fica no cofre de senhas da IDE.</p>
       </li>
       <li>
@@ -170,10 +171,6 @@
       <div>
         <p>O endereço tem de ser igual na IDE e no app do Spotify, com <code>127.0.0.1</code>; <code>localhost</code> é recusado.</p>
         <p>Se a porta 8888 estiver ocupada, troque nos dois lugares, por exemplo <code>http://127.0.0.1:8889/callback</code>.</p>
-      </div>
-      <div class="shot" tabindex="0" role="region" aria-label="Aviso de endereço recusado">
-        <img class="on-light" src="media/configuracoes-erro-claro.png" width="480" height="300" loading="lazy" alt="Configurações com o aviso: “O Redirect URI precisa usar o endereço desta máquina, como http://127.0.0.1:8888/callback”.">
-        <img class="on-dark" src="media/configuracoes-erro-escuro.png" width="480" height="300" loading="lazy" alt="Configurações no tema escuro com o aviso: “O Redirect URI precisa usar o endereço desta máquina, como http://127.0.0.1:8888/callback”.">
       </div>
     </div>
   </section>

@@ -244,8 +244,10 @@ h1 { padding: 18px var(--gutter) 16px; font-size: calc((100vw - 2 * var(--gutter
 .steps .shot, .steps .command { margin: 1rem 0; }
 .shot { width: fit-content; max-width: 100%; overflow-x: auto; background: var(--mat); padding: 12px; --focus: var(--display); }
 .shot img { max-width: none; }
+.steps .swipe { margin: -.5rem 0 1rem; font-size: 1rem; }
+@media (min-width: 708px) { .swipe { display: none; } }
 .command { display: flex; flex-wrap: wrap; gap: 3px; color: var(--on-mat); --focus: var(--display); }
-.command pre { flex: 100 1 260px; min-width: 0; padding: 14px 12px; background: var(--mat); overflow-x: auto; }
+.command pre { flex: 100 1 260px; min-width: 0; padding: 14px 12px; background: var(--mat); white-space: pre-wrap; overflow-wrap: anywhere; }
 .command code { font-size: 1rem; }
 .command button { flex: 1 0 96px; min-height: 48px; padding: 8px 12px; border: 0; background: var(--mat); color: var(--on-mat-strong); font: 700 1rem/1.2 var(--text-font); cursor: pointer; }
 .command button:hover { text-decoration: underline 2px; text-underline-offset: .2em; }
@@ -262,7 +264,8 @@ h1 { padding: 18px var(--gutter) 16px; font-size: calc((100vw - 2 * var(--gutter
   .steps { margin: 0; }
   .steps .shot { max-width: 100%; margin-left: 0; }
   .install h2 { font-size: 7.25rem; }
-  .trouble { grid-column: 1 / -1; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr) auto; gap: 48px; margin-top: 32px; padding-top: 32px; }
+  .trouble { grid-column: 1 / -1; grid-template-columns: subgrid; margin-top: 32px; padding-top: 32px; }
+  .trouble > div { padding-left: 96px; }
   .trouble h3 { font-size: 4rem; line-height: .88; }
 }
 

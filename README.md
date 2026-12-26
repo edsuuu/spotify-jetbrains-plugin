@@ -22,7 +22,7 @@ WebStorm, PyCharm, GoLand, RubyMine, CLion, Rider…), pois depende apenas de
 - ⏮ ▶⏸ ⏭ Play / pause, próxima e anterior
 - ⇄ Modo aleatório (liga/desliga; detecta também a ordem aleatória inteligente)
 - 📜 Fila de reprodução em tempo real, com capa de cada faixa
-- ▶ Clicar numa faixa da fila toca ela (mantendo o contexto/fila)
+- ▶ Clicar numa faixa da fila toca ela; se for do álbum ou da playlist atual, continua dali
 - ♥ Favoritar / remover músicas (Liked Songs), no header e no menu de contexto da fila
 - 🔽 Música atual na barra de status (clique abre o player)
 
