@@ -134,4 +134,5 @@ Cada entrada: opções, escolha e motivo.
 - `SpotifyPanelTest` monta o painel fora da IDE com o tema novo da plataforma, claro e escuro, e grava PNG em `build/telas`. A pintura é em 1x: em 2x, sem janela, o Swing mede o texto numa escala e desenha em outra, e cortava o último dígito dos tempos.
 - `test { forkEvery = 1 }`: os ícones precisam ser ligados antes de a plataforma de teste carregar os vazios.
 - `.github/scripts/screenshot-callback.mjs` fotografa a página de retorno em Chromium, Firefox e WebKit e reprova rolagem lateral, texto abaixo de 16 px e contraste abaixo de 4,5:1.
+- Resultado (Actions 51876370921): testes, 28 pinturas e 48 fotos passaram e foram olhadas; o Verifier deu `Compatible`, sem uso depreciado nem experimental, nas cinco IDEs.
 - Não testado: aparência e uso dentro da IDE real, nos dois temas; assinatura do painel ao aparecer e sumir; troca de tema com a janela aberta; foco por Tab de verdade; tela de alta densidade.
