@@ -87,7 +87,8 @@ async function openPage(browser, name, options) {
   page.on('request', (request) => check(request.url().startsWith(url), `${name}: pedido fora da página: ${request.url()}`));
   page.on('response', (response) => check(response.ok(), `${name}: ${response.status()} em ${response.url()}`));
   await page.goto(url);
-  await page.evaluate(() => document.fonts.ready);
+  // Sem JavaScript, o Firefox nunca resolve a promessa.
+  if (options.javaScriptEnabled !== false) await page.evaluate(() => document.fonts.ready);
   return page;
 }
 
@@ -220,10 +221,10 @@ await mkdir(OUTPUT, { recursive: true });
 await testFiles();
 for (const browserType of [chromium, firefox, webkit]) {
   const browser = await browserType.launch();
-  await testLayout(browser, browserType.name());
-  await testChoices(browser, browserType.name());
-  await testKeyboard(browser, browserType.name());
-  await testMotion(browser, browserType.name());
+  for (const test of [testLayout, testChoices, testKeyboard, testMotion]) {
+    console.log(`${browserType.name()}: ${test.name}`);
+    await test(browser, browserType.name());
+  }
   if (browserType === chromium) await testCopy(browser);
   await browser.close();
 }
