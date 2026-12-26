@@ -144,7 +144,7 @@ Página de retorno do login: uma coluna centralizada, `meta viewport`, `color-sc
 
 ## Etapas
 
-Comandos locais pesados sempre por `python3 ~/projects/programa/bin/vez pesado 1 <comando>`, com `JAVA_HOME` no JDK 21. Verifier e download de IDE só no GitHub Actions.
+Comandos locais por `./gradlew <tarefa>` com `JAVA_HOME` no JDK 21. Verifier e download de IDE só no GitHub Actions.
 
 ### Etapa 1: Verifier a zero no CI
 
@@ -272,6 +272,12 @@ Corrigidos nesta revisão, fora das tabelas:
 - Build contra IDE instalada com Kotlin mais novo que o do projeto.
 - Descrição do Marketplace e README: exigem Spotify Premium.
 
+Corrigidos depois da revisão independente:
+
+- Cofre bloqueado ou com acesso negado ao abrir a IDE virava "sem conta" até reiniciar. Testes: `locked vault is read again until it opens`, `login while the vault is locked wins over the next read`, `logout during a repeated vault read does not bring the account back`, `invalid_grant with a locked vault keeps the token another ide stored`.
+- Resposta antiga da consulta desfazia na tela um favorito recém-mudado. Teste: `favorite changed during the query is not undone by its answer`.
+- README com as pinturas atuais do painel; workflow também na `main`.
+
 ## Não testável pelo time
 
 - Login real, reprodução, fila e favorito com conta Spotify Premium, inclusive as rotas `/me/library` com um Client ID antigo.
@@ -283,7 +289,7 @@ Corrigidos nesta revisão, fora das tabelas:
 Fora do pedido ou decisão do dono:
 
 - O ícone da janela lateral (`icons/spotify.svg`) imita o logotipo do Spotify e o nome do plugin usa a marca. As regras do Marketplace proíbem marca de terceiro sem autorização.
-- `docs/screenshot.png`, no README, mostra a tela antiga e o nome de outro projeto. Trocar quando o dono fizer as capturas novas.
+- `docs/screenshot.png` mostra a tela antiga e o nome de outro projeto. Nada mais usa a imagem; apagar é decisão do dono.
 - Interface só em português para um público internacional. Traduzir pede um arquivo de mensagens.
 - O login copia a URL para a área de transferência sem perguntar. Comportamento existente e avisado na tela.
 - Episódio de podcast aparece sem artista e sem capa (`Models.kt`).
@@ -294,3 +300,5 @@ Fora do pedido ou decisão do dono:
 - O sétimo uso depreciado que o Marketplace contou em 2026.1.5 e 2026.2.2 não foi identificado pelo nome; com a correção o Verifier dá zero nas duas.
 - Ações registradas no `plugin.xml` para atalho de teclado. Não pedido.
 - Assinatura do plugin não configurada.
+- Com as configurações abertas enquanto o cofre destrava, a linha de estado continua em "Não conectado." até reabrir a tela. O painel e a barra de estado se atualizam sozinhos.
+- Alguns erros do cofre (no Mac, os que não são acesso negado nem senha recusada) a plataforma registra no log dela e devolve como cofre vazio. O plugin não tem como distinguir e só lê de novo ao reiniciar.

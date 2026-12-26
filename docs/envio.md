@@ -5,14 +5,14 @@ O envio é manual e só o dono faz. Os textos prontos, em inglês, estão em [ma
 ## 1. Baixar o ZIP
 
 1. Abra a lista de execuções do workflow [Verificar](https://github.com/edsuuu/spotify-jetbrains-plugin/actions/workflows/verificar.yml), com a sua conta do GitHub conectada.
-2. Entre na execução mais recente da branch `work/marketplace` (na data deste texto, a 51879317296) e confira que todos os trabalhos estão verdes, inclusive os cinco `verify`.
+2. Entre na execução mais recente da branch `main` e confira que todos os trabalhos estão verdes, inclusive os cinco `verify`. Ela começa sozinha quando a `work/marketplace` entra na `main`; antes disso a lista da `main` fica vazia.
 3. Em **Artifacts**, baixe `plugin`.
 4. O GitHub entrega um `plugin.zip` com o `edsuuu-1.0.2.zip` dentro. Abra só o de fora. O arquivo do envio é o `edsuuu-1.0.2.zip`, fechado.
 
 Pelo terminal, a pasta `envio` já recebe o ZIP certo:
 
 ```bash
-gh run list -R edsuuu/spotify-jetbrains-plugin -w verificar.yml -b work/marketplace -L 1
+gh run list -R edsuuu/spotify-jetbrains-plugin -w verificar.yml -b main -L 1
 gh run download <id> -R edsuuu/spotify-jetbrains-plugin -n plugin -D envio
 ```
 

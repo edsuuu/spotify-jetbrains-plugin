@@ -69,7 +69,7 @@ Cada entrada: opções, escolha e motivo.
 
 - O refresh token é lido uma vez, em segundo plano, quando o serviço nasce, e fica em memória. `isAuthorized()` responde pela memória.
 - Gravar e apagar vão para uma fila de uma thread só, na ordem em que foram pedidos.
-- Única releitura: quando o Spotify responde `invalid_grant`. Outra IDE aberta usa o mesmo cofre e pode já ter trocado o token; se houver outro guardado, ele é usado, senão a conta é desconectada.
+- Releitura só em dois casos: a leitura deu erro (entrada 28) ou o Spotify respondeu `invalid_grant`. Outra IDE aberta usa o mesmo cofre e pode já ter trocado o token; se houver outro guardado, ele é usado, senão a conta é desconectada.
 
 ## 11. Espera depois de falha
 
@@ -169,3 +169,22 @@ Cada entrada: opções, escolha e motivo.
 - Verifier: `Compatible`, 0 usos depreciados e 0 experimentais em 2026.1.5, 2026.1.5.3, 2026.2.2, 2026.2.7 e 2026.3.2.
 - 28 pinturas e 48 fotos olhadas, sem corte, rolagem lateral ou texto ativo abaixo do contraste AA. Botões desligados seguem a cor da plataforma.
 - Varredura por chave, e-mail, nome completo e caminho de usuário nos arquivos e no histórico: nada encontrado.
+
+## 28. Erro de leitura do cofre
+
+- Cofre bloqueado ou acesso negado não chega como exceção: `PasswordSafe.get` devolve `ACCESS_TO_KEY_CHAIN_DENIED` ou `CANNOT_UNLOCK_KEYCHAIN`, e `getPassword` transforma as duas em nulo, igual a cofre vazio. Conferido no bytecode da 262. O plugin agora compara com as duas constantes, que são públicas e sem marcação.
+- Opções de nova tentativa: (a) reler a cada consulta, como na 1.0.1; (b) a espera de 5 a 60 s da rede; (c) espera própria de 2, 4, 8, 16 e 32 minutos.
+- Escolha: (c), na mesma fila de uma thread. A plataforma repete a negativa por um minuto contado da última leitura, então uma espera menor nunca sairia dela; e cada leitura depois disso pode abrir o pedido de senha do sistema. Custo: destravado o cofre, a conta volta só na próxima tentativa. Conectar continua valendo na hora.
+- Login ou Desconectar encerram as tentativas, mesmo com uma leitura em andamento.
+- `invalid_grant` com o cofre ilegível: antes apagava o cofre, e com ele o token que outra IDE podia ter guardado. Agora só a memória é limpa e a leitura fica marcada.
+- A nota da versão não cita isto: o defeito nasceu na 1.0.2 e nunca foi publicado.
+
+## 29. Favorito mudado durante a consulta
+
+- Opções: (a) contador de mudanças; (b) comparar a referência do mapa de favoritos antes e depois da consulta.
+- Escolha: (b). Favoritar sempre cria um mapa novo, então a referência já diz se houve mudança. A resposta antiga é descartada inteira e a consulta seguinte, três ciclos depois, vale.
+- O defeito existia na 1.0.1, por isso entrou nas notas.
+
+## 30. Imagens do README
+
+- `docs/painel-claro.png` e `docs/painel-escuro.png` são as pinturas `painel-tocando-*-480.png` do artefato `telas` do CI, com faixas fictícias. Não são capturas da IDE; as da página do Marketplace continuam com o dono.
