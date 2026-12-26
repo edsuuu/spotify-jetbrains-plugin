@@ -139,7 +139,7 @@
         <h3>Baixe o arquivo</h3>
         <p>Na <a href="https://github.com/edsuuu/spotify-jetbrains-plugin/actions/workflows/verificar.yml?query=branch%3Amain+event%3Apush+is%3Asuccess">página do workflow Verificar</a>, abra a execução mais recente com o sinal verde e baixe o artefato <code>plugin</code>. É preciso estar conectado ao GitHub, que guarda o artefato por 90 dias.</p>
         <p>Dentro dele está o <code>edsuuu-1.0.2.zip</code>: não descompacte esse.</p>
-        <p>Pelo terminal, o GitHub CLI acha essa execução e entrega o ZIP direto:</p>
+        <p>Pelo terminal, o GitHub CLI com o login feito (<code>gh auth login</code>) acha essa execução e entrega o ZIP direto:</p>
         <div class="command"><pre><code>gh run download -R edsuuu/spotify-jetbrains-plugin -n plugin $(gh run list -R edsuuu/spotify-jetbrains-plugin -w verificar.yml -b main -e push -s success -L 1 --json databaseId -q <span>'.[].databaseId')</span></code></pre></div>
       </li>
       <li>
@@ -183,7 +183,7 @@
       <div>
         <h3>Conferido</h3>
         <p>Testes automáticos com servidor local.</p>
-        <p>Contraste de textos e ícones nos dois temas.</p>
+        <p>Contraste do texto secundário e dos ícones do plugin.</p>
       </div>
       <div>
         <h3>Não conferido</h3>
