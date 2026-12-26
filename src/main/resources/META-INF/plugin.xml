@@ -1,7 +1,6 @@
 <idea-plugin>
     <id>com.edsuuu.spotify.player</id>
     <name>Spotify Player</name>
-    <version>1.0.1</version>
     <vendor url="https://github.com/edsuuu">edsuuu</vendor>
 
     <description><![CDATA[
@@ -20,6 +19,18 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <b>1.0.2</b>
+        <ul>
+            <li>No more deprecated or experimental IntelliJ Platform API usages.</li>
+            <li>The IDE no longer waits for the network when you connect, disconnect, or when the Spotify session is renewed.</li>
+            <li>Connection problems appear at the bottom of the player and the last track stays visible. Retries wait longer after each failure.</li>
+            <li>All open projects share one Spotify polling loop, which slows down when the player is hidden.</li>
+            <li>Player buttons use themed icons and have tooltips, accessible names, and keyboard focus.</li>
+            <li>Better text contrast in the light and dark themes, and cover art that matches the screen resolution.</li>
+            <li>Settings: the link to the Spotify dashboard opens, and login errors appear next to the buttons instead of in a dialog.</li>
+            <li>Changing the Client ID disconnects the current account, so connect again after changing it.</li>
+            <li>The Redirect URI must use a loopback IP address. If yours uses <code>localhost</code>, change it to <code>http://127.0.0.1:8888/callback</code> in the plugin settings and in your Spotify app.</li>
+        </ul>
         <b>1.0.1</b>
         <ul><li>Plugin description translated to English.</li></ul>
         <b>1.0.0</b>
