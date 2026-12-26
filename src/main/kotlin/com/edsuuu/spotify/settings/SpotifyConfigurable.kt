@@ -44,7 +44,7 @@ class SpotifyConfigurable : Configurable {
         val steps = JBLabel(
             "<html><b>Configuração (1x, ~2 min):</b><br>" +
                 "1. No painel do Spotify, crie ou abra um app.<br>" +
-                "2. Em <b>Redirect URIs</b>, cadastre o mesmo valor do campo \"Redirect URI\" abaixo.<br>" +
+                "2. Em <b>Redirect URIs</b>, cadastre o endereço escrito abaixo.<br>" +
                 "3. Marque <b>Web API</b>, salve e copie o <b>Client ID</b> aqui.</html>"
         )
 

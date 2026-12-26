@@ -314,8 +314,9 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
 
     /** O texto inteiro fica na dica, porque a linha corta com reticências. */
     private fun showText(label: JBLabel, text: String) {
-        label.text = text.ifBlank { " " }
-        label.toolTipText = if (text.isBlank()) null else plainTooltip(text)
+        label.text = text
+        label.toolTipText = plainTooltip(text)
+        label.isVisible = text.isNotBlank()
     }
 
     private fun showError(error: String?) {
@@ -488,7 +489,7 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
 
         private fun pluginIcon(name: String): Icon = IconLoader.getIcon("/icons/$name.svg", SpotifyPanel::class.java)
 
-        private fun plainTextLabel(): JBLabel = JBLabel(" ").also(::disableHtml)
+        private fun plainTextLabel(): JBLabel = JBLabel().also(::disableHtml)
 
         /** Nome de faixa vem de fora: sem isto, um nome que comece com <html> seria desenhado como página. */
         private fun disableHtml(component: JComponent) = component.putClientProperty("html.disable", true)
