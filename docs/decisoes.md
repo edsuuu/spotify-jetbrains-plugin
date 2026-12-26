@@ -136,3 +136,12 @@ Cada entrada: opções, escolha e motivo.
 - `.github/scripts/screenshot-callback.mjs` fotografa a página de retorno em Chromium, Firefox e WebKit e reprova rolagem lateral, texto abaixo de 16 px e contraste abaixo de 4,5:1.
 - Resultado (Actions 51876370921): testes, 28 pinturas e 48 fotos passaram e foram olhadas; o Verifier deu `Compatible`, sem uso depreciado nem experimental, nas cinco IDEs.
 - Não testado: aparência e uso dentro da IDE real, nos dois temas; assinatura do painel ao aparecer e sumir; troca de tema com a janela aberta; foco por Tab de verdade; tela de alta densidade.
+
+## 23. Material da versão 1.0.2
+
+- A versão existe só no `build.gradle.kts`; o Gradle escreve a tag no `plugin.xml` do ZIP.
+- Ícone do plugin: triângulo de tocar e linhas de código, em roxo. Sem o verde e sem os arcos do Spotify, para não parecer a marca.
+- Capturas em 1280 x 800. A JetBrains cita dois tamanhos, este e o mínimo de 1200 x 760; o maior atende aos dois.
+- O Getting Started cita os botões em português com a tradução ao lado, porque a tela é em português.
+- O Getting Started pede Spotify Premium para tudo: desde 2026 o Spotify exige Premium para usar app em Development Mode, que é o caso de cada pessoa que instala. A descrição não foi mudada nesta etapa.
+- Achado, sem correção nesta etapa: as rotas `/me/tracks` usadas pelo favorito foram trocadas por `/me/library` no Spotify. Fontes e alcance em `docs/envio.md`. Não testado com conta real.

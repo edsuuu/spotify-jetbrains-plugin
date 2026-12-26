@@ -236,6 +236,6 @@ Pronto quando: a última execução está verde; o resumo cita o id da execuçã
 - O login copia a URL para a área de transferência sem perguntar (`SpotifyAuthService.kt:126`). Comportamento existente e avisado na tela.
 - Episódio de podcast aparece sem artista e sem capa (`Models.kt`).
 - Nome do ZIP e da pasta do plugin é `edsuuu` (`settings.gradle.kts`).
-- Conferir na referência oficial da Web API do Spotify se `/me/tracks` e `/me/tracks/contains` seguem válidos. Não verificado.
+- Favorito: o Spotify trocou `/me/tracks` (salvar e remover) e `/me/tracks/contains` por `/me/library` e `/me/library/contains`. Conferido na documentação na etapa 4; o plugin ainda usa as antigas. Alcance em `docs/envio.md`.
 - Ações registradas no `plugin.xml` para atalho de teclado. Não pedido.
 - Assinatura do plugin não configurada.
