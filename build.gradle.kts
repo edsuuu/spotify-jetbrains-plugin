@@ -63,6 +63,10 @@ intellijPlatform {
 }
 
 tasks {
+    test {
+        // A pintura das telas precisa ligar os ícones antes de a plataforma carregar os vazios de teste.
+        forkEvery = 1
+    }
     runIde {
         providers.gradleProperty("runProjectPath").orNull?.let { args(it) }
     }

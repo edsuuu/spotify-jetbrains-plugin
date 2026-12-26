@@ -6,6 +6,7 @@ import com.edsuuu.spotify.api.SpotifyApiClient
 import com.edsuuu.spotify.api.SpotifyAuthService
 import com.edsuuu.spotify.api.SpotifyPlayerService
 import com.edsuuu.spotify.api.SpotifyResult
+import com.edsuuu.spotify.api.sendWithin
 import com.edsuuu.spotify.settings.SpotifyConfigurable
 import com.edsuuu.spotify.settings.SpotifySettings
 import com.edsuuu.spotify.ui.SpotifyPanel
@@ -36,8 +37,13 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
+import javax.swing.JButton
+import javax.swing.JComponent
 import javax.swing.JPasswordField
+import javax.swing.JTextArea
+import javax.swing.JTextField
 import javax.swing.SwingUtilities
 
 /** Rede de verdade contra um servidor local; nenhuma chamada sai da máquina e nenhum cofre real é tocado. */
@@ -327,6 +333,7 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
 
         val page = httpGet("$redirectUri?state=$state&code=codigo")
 
+        savePage("callback-ok", page)
         assertTrue(page, page.contains("Conectado ao Spotify com sucesso."))
         assertEquals("true Conectado ao Spotify com sucesso.", answer.get(5, TimeUnit.SECONDS))
         assertTrue(auth.isAuthorized())
@@ -338,6 +345,7 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
 
         val page = httpGet("$redirectUri?state=$state&error=%3Cscript%3Ealert(1)%3C%2Fscript%3E")
 
+        savePage("callback-erro", page)
         assertFalse(page, page.contains("<script>"))
         assertTrue(page, page.contains("&lt;script&gt;"))
     }
@@ -379,6 +387,64 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
         waitFor("cofre vazio") { vault.refreshToken == null }
     }
 
+    fun `test empty redirect uri goes back to the default and leaves nothing to apply`() {
+        replaceAuth()
+        val configurable = SpotifyConfigurable()
+        SwingUtilities.invokeAndWait {
+            val form = configurable.createComponent()
+            val redirectField = UIUtil.findComponentsOfType(form, JTextField::class.java).single { it !is JPasswordField }
+            redirectField.text = ""
+            assertTrue(configurable.isModified)
+            configurable.apply()
+
+            assertFalse(configurable.isModified)
+            assertEquals(SpotifySettings.DEFAULT_REDIRECT_URI, redirectField.text)
+            configurable.disposeUIResources()
+        }
+    }
+
+    fun `test connect can be clicked again and nothing changes after the settings close`() {
+        replaceAuth()
+        auth.awaitVaultRead()
+        val browser = replaceBrowser()
+        val port = ServerSocket(0).use { it.localPort }
+        SpotifySettings.getInstance().redirectUri = "http://127.0.0.1:$port/callback"
+        val configurable = SpotifyConfigurable()
+        lateinit var form: JComponent
+        SwingUtilities.invokeAndWait { form = configurable.createComponent() }
+        SwingUtilities.invokeAndWait {
+            val connect = UIUtil.findComponentsOfType(form, JButton::class.java).single { it.text == "Conectar ao Spotify" }
+            connect.doClick()
+            assertTrue(connect.isEnabled)
+            connect.doClick()
+        }
+        browser.opened.get(5, TimeUnit.SECONDS)
+        val status = UIUtil.findComponentOfType(form, JTextArea::class.java)!!
+        SwingUtilities.invokeAndWait { assertTrue(status.text, status.text.startsWith("Abrindo o navegador")) }
+
+        SwingUtilities.invokeAndWait { configurable.disposeUIResources() }
+        auth.logout()
+        SwingUtilities.invokeAndWait { assertTrue(status.text, status.text.startsWith("Abrindo o navegador")) }
+    }
+
+    fun `test a body that never ends does not hold the thread`() {
+        val release = CountDownLatch(1)
+        server.createContext("/preso") { exchange ->
+            exchange.sendResponseHeaders(200, 10)
+            exchange.responseBody.flush()
+            release.await(20, TimeUnit.SECONDS)
+            exchange.close()
+        }
+        val request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:${server.address.port}/preso")).build()
+        try {
+            assertThrows(TimeoutException::class.java) {
+                HttpClient.newHttpClient().sendWithin(request, HttpResponse.BodyHandlers.ofString(), timeoutMs = 500)
+            }
+        } finally {
+            release.countDown()
+        }
+    }
+
     fun `test platform creates the services and the panel`() {
         replaceAuth()
         SwingUtilities.invokeAndWait {
@@ -415,6 +481,10 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
         auth.authorize { success, message -> answer.complete("$success $message") }
         return browser.opened.get(5, TimeUnit.SECONDS).substringAfter("&state=") to answer
     }
+
+    /** O CI fotografa estas páginas nos três navegadores. */
+    private fun savePage(name: String, html: String) =
+        File("build/telas").apply { mkdirs() }.resolve("$name.html").writeText(html)
 
     private fun replaceAuth() =
         ApplicationManager.getApplication().replaceService(SpotifyAuthService::class.java, auth, testRootDisposable)
