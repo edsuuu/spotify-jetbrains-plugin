@@ -16,7 +16,7 @@ Control Spotify without leaving your JetBrains IDE.<br/>
     <li>Current track shown in the status bar</li>
 </ul>
 Works in any JetBrains IDE (IntelliJ IDEA, PhpStorm, WebStorm, PyCharm, GoLand, and more).<br/>
-Requires a Spotify account. Playback controls and the queue require Spotify Premium.
+Requires Spotify Premium and your own Spotify app, created in the Spotify developer dashboard.
 ```
 
 ## Getting Started
@@ -68,6 +68,7 @@ The plugin interface is in Portuguese, so the button names below appear as they 
     <li>All open projects share one Spotify polling loop, which slows down when the player is hidden.</li>
     <li>Player buttons use themed icons and have tooltips, accessible names, and keyboard focus.</li>
     <li>Better text contrast in the light and dark themes, and cover art that matches the screen resolution.</li>
+    <li>Saving and removing tracks uses the current Spotify library endpoints, required for Spotify apps created since February 2026.</li>
     <li>Settings: the link to the Spotify dashboard opens, and login errors appear next to the buttons instead of in a dialog.</li>
     <li>Changing the Client ID disconnects the current account, so connect again after changing it.</li>
     <li>The Redirect URI must use a loopback IP address. If yours uses <code>localhost</code>, change it to <code>http://127.0.0.1:8888/callback</code> in the plugin settings and in your Spotify app.</li>
