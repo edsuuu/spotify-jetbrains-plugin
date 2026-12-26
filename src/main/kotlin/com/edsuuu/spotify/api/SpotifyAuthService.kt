@@ -5,6 +5,8 @@ import com.edsuuu.spotify.api.SpotifyResult.Failed
 import com.edsuuu.spotify.api.SpotifyResult.Loaded
 import com.edsuuu.spotify.settings.SpotifySettings
 import com.google.gson.Gson
+import com.intellij.credentialStore.ACCESS_TO_KEY_CHAIN_DENIED
+import com.intellij.credentialStore.CANNOT_UNLOCK_KEYCHAIN
 import com.intellij.credentialStore.CredentialAttributes
 import com.intellij.credentialStore.Credentials
 import com.intellij.credentialStore.generateServiceName
@@ -38,19 +40,21 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 @Service(Service.Level.APP)
-class SpotifyAuthService : Disposable {
+class SpotifyAuthService(private val vaultRetryMs: Long = 120_000) : Disposable {
 
     private val log = logger<SpotifyAuthService>()
     private val gson = Gson()
     private val http: HttpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(15))
         .build()
-    private val vaultExecutor = AppExecutorUtil.createBoundedApplicationPoolExecutor("Spotify Vault", 1)
+    private val vaultExecutor = AppExecutorUtil.createBoundedScheduledExecutorService("Spotify Vault", 1)
     private val refreshLock = ReentrantLock()
     private val refreshBackoff = RetryBackoff(log)
 
     @Volatile private var refreshToken: String? = null
     private var refreshTokenChanged = false
+    private var vaultFailures = 0
+    private var nextVaultRead: ScheduledFuture<*>? = null
     private var accessToken: String? = null
     private var accessTokenExpiryMs: Long = 0
     private var callbackServer: HttpServer? = null
@@ -61,10 +65,10 @@ class SpotifyAuthService : Disposable {
 
     fun isConfigured(): Boolean = SpotifySettings.getInstance().clientId.isNotEmpty()
 
-    /** Responde pela memória. Antes de a leitura do cofre terminar, a resposta é "não". */
+    /** Responde pela memória. Antes de a leitura do cofre dar certo, a resposta é "não". */
     fun isAuthorized(): Boolean = refreshToken != null
 
-    /** Pode esperar o cofre do sistema: nunca chamar na thread de tela. */
+    /** Espera só a primeira leitura, tenha dado certo ou não. Nunca chamar na thread de tela. */
     fun awaitVaultRead() {
         vaultRead.join()
     }
@@ -269,11 +273,21 @@ class SpotifyAuthService : Disposable {
         return Failed(error)
     }
 
-    /** Outra IDE aberta usa o mesmo cofre e pode ter trocado o token antes: só desconecta se não houver outro lá. */
+    /**
+     * Outra IDE aberta usa o mesmo cofre e pode ter trocado o token antes: só desconecta se não houver outro lá.
+     * Sem conseguir ler o cofre, nada é apagado dele.
+     */
     private fun replaceRefusedToken(refused: String): SpotifyResult<String> {
-        val stored = CompletableFuture.supplyAsync(::storedRefreshToken, vaultExecutor).join()
+        val read = CompletableFuture.supplyAsync({ runCatching(::storedRefreshToken) }, vaultExecutor).join()
         val replacement = synchronized(this) {
             if (refreshToken != refused) return accessToken?.let { Loaded(it) } ?: Empty
+            val stored = read.getOrElse { failure ->
+                refreshToken = null
+                accessToken = null
+                refreshTokenChanged = false
+                scheduleVaultRead(failure)
+                return Empty
+            }
             if (stored == null || stored == refused) {
                 log.warn("O Spotify não aceita mais o acesso salvo; é preciso conectar de novo")
                 clearTokens()
@@ -329,18 +343,39 @@ class SpotifyAuthService : Disposable {
     private fun credentialAttributes(): CredentialAttributes =
         CredentialAttributes(generateServiceName("Spotify Player", "refresh-token"))
 
-    private fun storedRefreshToken(): String? = try {
-        PasswordSafe.instance.getPassword(credentialAttributes())?.takeIf { it.isNotEmpty() }
-    } catch (exception: Exception) {
-        log.warn("Não consegui ler o cofre de senhas", exception)
-        null
+    /** Cofre bloqueado ou acesso negado não chega como exceção: a plataforma devolve uma credencial marcada. */
+    private fun storedRefreshToken(): String? {
+        val credentials = PasswordSafe.instance.get(credentialAttributes())
+        if (credentials == ACCESS_TO_KEY_CHAIN_DENIED || credentials == CANNOT_UNLOCK_KEYCHAIN) {
+            throw IOException("Cofre de senhas bloqueado ou com acesso negado")
+        }
+        return credentials?.getPasswordAsString()?.takeIf { it.isNotEmpty() }
     }
 
     private fun readVault() {
-        val stored = storedRefreshToken()
+        if (synchronized(this) { refreshTokenChanged }) return
+        val read = runCatching(::storedRefreshToken)
         synchronized(this) {
-            if (!refreshTokenChanged) refreshToken = stored
+            // Um login ou um Desconectar durante a leitura vale mais do que ela.
+            if (refreshTokenChanged) return
+            read.onSuccess {
+                refreshToken = it
+                vaultFailures = 0
+            }.onFailure(::scheduleVaultRead)
         }
+    }
+
+    /**
+     * Espera de 2, 4, 8, 16 e 32 minutos. A plataforma repete a negativa da pessoa por um minuto, contado da última
+     * leitura: uma espera menor nunca sairia dela, e cada leitura fora dela pode abrir o pedido de senha do sistema.
+     */
+    private fun scheduleVaultRead(failure: Throwable) {
+        log.warn("Não consegui ler o cofre de senhas", failure)
+        nextVaultRead?.cancel(false)
+        nextVaultRead = vaultExecutor.schedule(
+            ::readVault, vaultRetryMs shl vaultFailures.coerceAtMost(4), TimeUnit.MILLISECONDS,
+        )
+        vaultFailures++
     }
 
     /** Vale na memória na hora; o cofre é gravado em ordem, fora da thread de tela. */
@@ -404,7 +439,11 @@ class SpotifyAuthService : Disposable {
         """.trimIndent()
     }
 
-    override fun dispose() = abandonLogin()
+    @Synchronized
+    override fun dispose() {
+        nextVaultRead?.cancel(false)
+        abandonLogin()
+    }
 
     companion object {
         private const val SCOPES =

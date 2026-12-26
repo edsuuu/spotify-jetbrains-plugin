@@ -10,6 +10,8 @@ import com.edsuuu.spotify.api.sendWithin
 import com.edsuuu.spotify.settings.SpotifyConfigurable
 import com.edsuuu.spotify.settings.SpotifySettings
 import com.edsuuu.spotify.ui.SpotifyPanel
+import com.intellij.credentialStore.ACCESS_TO_KEY_CHAIN_DENIED
+import com.intellij.credentialStore.CANNOT_UNLOCK_KEYCHAIN
 import com.intellij.credentialStore.CredentialAttributes
 import com.intellij.credentialStore.Credentials
 import com.intellij.ide.browsers.BrowserLauncher
@@ -54,6 +56,7 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
     private class FakeVault(@Volatile var refreshToken: String?) : PasswordSafe() {
         val reads = AtomicInteger()
         @Volatile var touchedUiThread = false
+        @Volatile var lockedAnswer: (() -> Credentials)? = null
 
         override var isRememberPasswordByDefault = true
         override val isMemoryOnly = true
@@ -61,6 +64,7 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
         override fun get(attributes: CredentialAttributes): Credentials? {
             touchedUiThread = touchedUiThread || SwingUtilities.isEventDispatchThread()
             reads.incrementAndGet()
+            lockedAnswer?.let { return it() }
             return refreshToken?.let { Credentials("spotify", it) }
         }
 
@@ -271,6 +275,95 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
 
         assertEquals(1, vault.reads.get())
         assertFalse(vault.touchedUiThread)
+    }
+
+    fun `test locked vault is read again until it opens`() {
+        val lockedAnswers = listOf<() -> Credentials>(
+            { ACCESS_TO_KEY_CHAIN_DENIED }, { CANNOT_UNLOCK_KEYCHAIN }, { throw IllegalStateException("cofre fora do ar") },
+        )
+        for (lockedAnswer in lockedAnswers) {
+            val readAt = CopyOnWriteArrayList<Long>()
+            vault.lockedAnswer = {
+                readAt += System.nanoTime()
+                lockedAnswer()
+            }
+            val locked = authWithShortRetry()
+            waitFor("três leituras") { readAt.size >= 3 }
+            assertFalse(locked.isAuthorized())
+            val waits = readAt.zipWithNext { first, second -> TimeUnit.NANOSECONDS.toMillis(second - first) }
+            assertTrue("a espera cresce: $waits", waits[0] >= 190 && waits[1] >= 390)
+
+            vault.lockedAnswer = null
+            waitFor("conta de volta") { locked.isAuthorized() }
+        }
+        assertEquals("refresh-1", vault.refreshToken)
+        assertFalse(vault.touchedUiThread)
+    }
+
+    fun `test empty vault is not read again`() {
+        vault.refreshToken = null
+        val readsBefore = vault.reads.get()
+        val empty = authWithShortRetry()
+        Thread.sleep(600)
+
+        assertFalse(empty.isAuthorized())
+        assertEquals(1, vault.reads.get() - readsBefore)
+    }
+
+    fun `test login while the vault is locked wins over the next read`() {
+        vault.lockedAnswer = { CANNOT_UNLOCK_KEYCHAIN }
+        auth = authWithShortRetry()
+        val (state, _) = startLogin()
+        replies[TOKEN] = { token("access-1", refresh = "refresh-novo") }
+        httpGet("$redirectUri?state=$state&code=codigo")
+        vault.lockedAnswer = null
+        val readsBefore = vault.reads.get()
+        Thread.sleep(1_000)
+
+        assertTrue(auth.isAuthorized())
+        assertEquals("refresh-novo", vault.refreshToken)
+        assertEquals("com conta nova não há o que ler", readsBefore, vault.reads.get())
+    }
+
+    fun `test logout during a repeated vault read does not bring the account back`() {
+        vault.lockedAnswer = { CANNOT_UNLOCK_KEYCHAIN }
+        val locked = authWithShortRetry()
+        val reading = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        vault.lockedAnswer = {
+            reading.countDown()
+            release.await(20, TimeUnit.SECONDS)
+            Credentials("spotify", "refresh-1")
+        }
+        try {
+            assertTrue(reading.await(10, TimeUnit.SECONDS))
+            CompletableFuture.runAsync { locked.logout() }.get(5, TimeUnit.SECONDS)
+        } finally {
+            release.countDown()
+        }
+
+        waitFor("cofre vazio") { vault.refreshToken == null }
+        assertFalse(locked.isAuthorized())
+    }
+
+    fun `test invalid_grant with a locked vault keeps the token another ide stored`() {
+        replies[PLAYER] = { Reply(204) }
+        replies[TOKEN] = { sent ->
+            if (sent.contains("refresh_token=refresh-1")) Reply(400, """{"error":"invalid_grant"}""")
+            else token("access-1")
+        }
+        val shared = authWithShortRetry()
+        val sharedApi = SpotifyApiClient(shared)
+        vault.refreshToken = "refresh-2"
+        vault.lockedAnswer = { ACCESS_TO_KEY_CHAIN_DENIED }
+
+        assertInstanceOf(sharedApi.getPlaybackState(), SpotifyResult.Failed::class.java)
+        assertFalse(shared.isAuthorized())
+
+        vault.lockedAnswer = null
+        waitFor("conta de volta") { shared.isAuthorized() }
+        assertEquals("refresh-2", vault.refreshToken)
+        assertEquals(SpotifyResult.Empty, sharedApi.getPlaybackState())
     }
 
     fun `test logout does not wait for a renewal and wins over it`() {
@@ -495,6 +588,7 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
     }
 
     fun `test platform creates the services and the panel`() {
+        assertNotSame(auth, SpotifyAuthService.getInstance())
         replaceAuth()
         SwingUtilities.invokeAndWait {
             Disposer.register(testRootDisposable, SpotifyPanel(project))
@@ -521,6 +615,12 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
     }
 
     private val redirectUri: String get() = SpotifySettings.getInstance().redirectUri
+
+    /** Serviço novo, com a primeira leitura do cofre já feita e espera curta entre as seguintes. */
+    private fun authWithShortRetry(): SpotifyAuthService = SpotifyAuthService(vaultRetryMs = 200).also {
+        Disposer.register(testRootDisposable, it)
+        it.awaitVaultRead()
+    }
 
     private fun startLogin(): Pair<String, CompletableFuture<String>> {
         val browser = replaceBrowser()
