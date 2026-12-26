@@ -165,7 +165,7 @@ Cada entrada: opções, escolha e motivo.
 
 ## 27. Fechamento da 1.0.2
 
-- Actions 51879317296, commit `fa65059`: testes, ZIP, página de retorno e as cinco IDEs passaram. O `edsuuu-1.0.2.zip` de envio é o artefato `plugin` dessa execução; os commits seguintes só mexem em documentação.
+- Actions 51879317296, commit `fa65059`: testes, ZIP, página de retorno e as cinco IDEs passaram. O ZIP dessa execução não serve mais para o envio: as entradas 28 e 29 mudaram o código. O caminho atual está em [envio.md](envio.md).
 - Verifier: `Compatible`, 0 usos depreciados e 0 experimentais em 2026.1.5, 2026.1.5.3, 2026.2.2, 2026.2.7 e 2026.3.2.
 - 28 pinturas e 48 fotos olhadas, sem corte, rolagem lateral ou texto ativo abaixo do contraste AA. Botões desligados seguem a cor da plataforma.
 - Varredura por chave, e-mail, nome completo e caminho de usuário nos arquivos e no histórico: nada encontrado.
