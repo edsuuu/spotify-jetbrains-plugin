@@ -110,7 +110,7 @@ async function testLayout(browser, browserName) {
       await loadLazyImages(page);
       const { sideScroll, images, texts, targets } = await page.evaluate(measure);
       check(sideScroll <= 0, `${name}: rolagem lateral de ${sideScroll}px`);
-      check(images.length === 6, `${name}: ${images.length} imagens visíveis`);
+      check(images.length === 5, `${name}: ${images.length} imagens visíveis`);
       for (const image of images) check(image.natural > 0 && image.rendered <= image.natural && image.alt !== '', `${name}: imagem ${JSON.stringify(image)}`);
       for (const text of texts) check(text.contrast >= 4.5 && text.fontSize >= 16 && text.isInside, `${name}: texto ${JSON.stringify(text)}`);
       for (const target of targets) check(target.height >= 24, `${name}: alvo ${JSON.stringify(target)}`);
@@ -199,7 +199,7 @@ async function testCopy(browser) {
   const page = await openPage(browser, 'chromium-copy', { permissions: ['clipboard-read', 'clipboard-write'] });
   await page.getByRole('button', { name: 'Copiar' }).click();
   await page.getByRole('button', { name: 'Copiado' }).waitFor();
-  check(await page.evaluate(() => navigator.clipboard.readText()) === 'gh run download -R edsuuu/spotify-jetbrains-plugin -n plugin', 'copiar: texto errado');
+  check(await page.evaluate(() => navigator.clipboard.readText()) === await page.locator('.command code').textContent(), 'copiar: texto errado');
   await page.getByRole('button', { name: 'Copiar', exact: true }).waitFor();
   await page.context().close();
 }

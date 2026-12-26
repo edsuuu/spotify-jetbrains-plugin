@@ -3,9 +3,7 @@ name: Página
 on:
   pull_request:
     paths: ['page/**', '.github/workflows/page.yml', '.github/scripts/test-page.mjs']
-  push:
-    branches: [main]
-    paths: ['page/**', '.github/workflows/page.yml', '.github/scripts/test-page.mjs']
+  workflow_call:
   workflow_dispatch:
 
 permissions:

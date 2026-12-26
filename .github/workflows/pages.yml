@@ -14,8 +14,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    uses: ./.github/workflows/page.yml
+
   # Envio e publicação em jobs separados: no mesmo job a API às vezes ainda não lista o artefato.
   package:
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
