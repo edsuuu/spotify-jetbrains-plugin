@@ -18,8 +18,11 @@ data class Track(
 ) {
     fun artistNames(): String = artists.orEmpty().mapNotNull { it.name }.joinToString(", ")
 
-    fun thumbnailUrl(): String? =
-        album?.images?.minByOrNull { it.width ?: Int.MAX_VALUE }?.url
+    /** A menor imagem que cobre [pixels]; se nenhuma cobrir, a maior que houver. */
+    fun imageUrl(pixels: Int): String? {
+        val images = album?.images.orEmpty().sortedBy { it.width ?: 0 }
+        return (images.firstOrNull { (it.width ?: 0) >= pixels } ?: images.lastOrNull())?.url
+    }
 }
 
 data class QueueResponse(

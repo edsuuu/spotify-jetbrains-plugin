@@ -47,7 +47,9 @@ class PkceUtilTest {
         assertEquals("Song A", q.currentlyPlaying?.name)
         assertEquals(210000L, q.currentlyPlaying?.durationMs)
         assertEquals("Artist One, Artist Two", q.currentlyPlaying?.artistNames())
-        assertEquals("https://img/small", q.currentlyPlaying?.thumbnailUrl())
+        assertEquals("https://img/small", q.currentlyPlaying?.imageUrl(56))
+        assertEquals("https://img/large", q.currentlyPlaying?.imageUrl(112))
+        assertEquals("maior que todas usa a maior", "https://img/large", q.currentlyPlaying?.imageUrl(900))
         assertEquals(1, q.queue?.size)
         assertEquals("Next", q.queue?.first()?.name)
     }

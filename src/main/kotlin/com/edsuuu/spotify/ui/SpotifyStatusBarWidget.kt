@@ -58,13 +58,13 @@ class SpotifyStatusBarWidget(private val project: Project) :
     override fun getAlignment(): Float = Component.CENTER_ALIGNMENT
 
     override fun getTooltipText(): String {
-        return "Cique para abrir o player."
+        return "Clique para abrir o player."
     }
 
     override fun getClickConsumer(): Consumer<MouseEvent> = Consumer {
         ApplicationManager.getApplication().invokeLater({
             ToolWindowManager.getInstance(project).getToolWindow("Spotify")?.show(null)
-        }, ModalityState.any())
+        }, ModalityState.any(), project.disposed)
     }
 
     override fun dispose() = Unit
