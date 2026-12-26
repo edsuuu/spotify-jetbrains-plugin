@@ -107,6 +107,12 @@ async function testLayout(browser, browserName) {
       const page = await openPage(browser, name, { colorScheme, viewport: { width, height: HEIGHTS[width] } });
       const panel = await page.locator('.window').boundingBox();
       if ([375, 1440].includes(width)) check(panel.y + panel.height <= HEIGHTS[width], `${name}: painel passa da primeira tela (${panel.y + panel.height})`);
+      if ([768, 1024, 1440].includes(width)) {
+        const text = await page.locator('.intro p').boundingBox();
+        const actions = await page.locator('.actions').boundingBox();
+        check(actions.y - text.y - text.height <= 24.5, `${name}: vazio de ${actions.y - text.y - text.height}px antes dos botões`);
+        check(actions.y + actions.height <= HEIGHTS[width], `${name}: botões passam da primeira tela (${actions.y + actions.height})`);
+      }
       await loadLazyImages(page);
       const { sideScroll, images, texts, targets } = await page.evaluate(measure);
       check(sideScroll <= 0, `${name}: rolagem lateral de ${sideScroll}px`);
