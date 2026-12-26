@@ -108,8 +108,12 @@ class SpotifyPlayerService(
             is Failed -> state.queue
         }
         val uris = (listOf(playback?.item) + queue).mapNotNull { it?.libraryUri }.distinct()
+        val savedBefore = state.saved
         val saved = api.areSaved(uris)
-        publish { it.copy(queue = queue, saved = if (saved is Loaded) saved.value else it.saved) }
+        publish {
+            // Outro mapa quer dizer que a pessoa mudou um favorito durante a consulta: a resposta é antiga.
+            it.copy(queue = queue, saved = if (saved is Loaded && it.saved === savedBefore) saved.value else it.saved)
+        }
     }
 
     private fun hasPanel(): Boolean = subscribers.any { it.isPanel }

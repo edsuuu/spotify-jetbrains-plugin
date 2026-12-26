@@ -323,6 +323,32 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
         assertEquals("sem assinante não há requisição", requests, hitsOf(PLAYER))
     }
 
+    fun `test favorite changed during the query is not undone by its answer`() {
+        val asked = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        replies[PLAYER] = { playing("Faixa de teste") }
+        replies[QUEUE] = { Reply(200, """{"queue":[{"id":"track-2","uri":"spotify:track:track-2","name":"Outra"}]}""") }
+        replies[LIBRARY] = { Reply(200) }
+        replies[CONTAINS] = {
+            asked.countDown()
+            release.await(20, TimeUnit.SECONDS)
+            Reply(200, "[false,false]")
+        }
+        val states = CopyOnWriteArrayList<PlayerState>()
+        val player = SpotifyPlayerService(auth, api)
+        player.subscribe(testRootDisposable, isPanel = true) { states += it }
+        try {
+            assertTrue(asked.await(10, TimeUnit.SECONDS))
+            assertTrue(player.setSaved("spotify:track:track-1", true).success)
+        } finally {
+            release.countDown()
+        }
+
+        waitFor("fila") { states.any { it.queue.isNotEmpty() } }
+        assertEquals(true, states.first { it.queue.isNotEmpty() }.saved["spotify:track:track-1"])
+        waitFor("a consulta seguinte volta a valer") { states.last().saved["spotify:track:track-1"] == false }
+    }
+
     fun `test widget alone does not ask for the queue`() {
         replies[PLAYER] = { playing("Faixa de teste") }
         val states = CopyOnWriteArrayList<PlayerState>()

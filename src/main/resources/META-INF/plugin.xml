@@ -28,6 +28,7 @@
             <li>Player buttons use themed icons and have tooltips, accessible names, and keyboard focus.</li>
             <li>Better text contrast in the light and dark themes, and cover art that matches the screen resolution.</li>
             <li>Saving and removing tracks uses the current Spotify library endpoints, required for Spotify apps created since February 2026.</li>
+            <li>A track you just saved or removed no longer flips back for a moment when an older answer from Spotify arrives.</li>
             <li>Settings: the link to the Spotify dashboard opens, and login errors appear next to the buttons instead of in a dialog.</li>
             <li>Changing the Client ID disconnects the current account, so connect again after changing it.</li>
             <li>The Redirect URI must use a loopback IP address. If yours uses <code>localhost</code>, change it to <code>http://127.0.0.1:8888/callback</code> in the plugin settings and in your Spotify app.</li>
