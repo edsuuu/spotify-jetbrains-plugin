@@ -93,3 +93,45 @@ Cada entrada: opções, escolha e motivo.
 
 - `SpotifyNetworkTest` usa um servidor HTTP local, um cofre falso e um navegador falso.
 - Não testado: login real com conta Spotify, reprodução e fila de verdade.
+
+## 15. Ícones próprios e cor de item ativo
+
+- O plano pedia três SVG e a cor ativa em `JBColor`. São quatro SVG com variante `_dark` (`shuffle`, `shuffleOn`, `heart`, `heartFilled`) e a cor ativa está neles: `#117A37` no claro e `#1DB954` no escuro.
+- Motivo: a variante `_dark` é o jeito da plataforma de trocar a cor de um ícone com o tema. Um `JBColor` ao lado seria código sem uso.
+- O estado ligado também ganha o fundo de botão marcado da plataforma, então não depende só da cor. O teste mede 3:1 contra os fundos do tema e contra esse fundo.
+
+## 16. Texto secundário
+
+- O cinza de ajuda da plataforma fica abaixo de 4,5:1 nos dois temas padrão. Artista e tempos usam `#5A5D6B` no claro e `#A8ADBD` no escuro, com teste. As instruções das configurações passam a usar a cor normal de texto.
+- "Fila vazia" e botão desligado continuam com a cor da plataforma.
+
+## 17. Teclado e nomes de fora
+
+- A plataforma só deixa focar os botões da barra de ações com leitor de tela ligado. O painel liga o foco sempre; a barra de espaço aciona o botão e Enter toca a faixa escolhida na fila.
+- Nome de faixa e de artista vem de fora: a tela não interpreta HTML neles, nem no texto nem na dica.
+
+## 18. Estados sem faixa
+
+- "Nada tocando": o Spotify respondeu 204. "Faixa não informada": há reprodução, mas sem os dados da faixa. "Reprodução indisponível": falhou antes de haver qualquer faixa para mostrar. O motivo aparece inteiro no rodapé, quebrando a linha.
+
+## 19. Capas
+
+- A imagem é a menor que cobre os pixels da tela, baixada pelo cliente HTTP do serviço. Capa que falhou só é pedida de novo 30 s depois.
+- O limite de 20 s passou a valer até o fim da resposta em toda chamada HTTP do plugin. O limite do `HttpRequest` para de contar quando chega o cabeçalho, e um corpo preso pararia a consulta única da IDE.
+
+## 20. Configurações
+
+- Clicar de novo em Conectar recomeça o login, e o fim da tentativa anterior não muda mais a tela.
+- Campo Redirect URI vazio volta para o endereço padrão ao aplicar, à vista da pessoa.
+- Os campos ocupam a largura toda: com 40 colunas fixas, o Redirect URI encolhia para poucas letras em janela estreita.
+
+## 21. Página de retorno do login
+
+- Cores do editor da IDE, claro e escuro. A barra de progresso atravessa a tela: cheia no sucesso, parada no meio no erro. Texto à esquerda numa coluna centralizada. A página não tem controle nenhum, então a regra de 44 px não se aplica.
+
+## 22. Prova das telas
+
+- `SpotifyPanelTest` monta o painel fora da IDE com o tema novo da plataforma, claro e escuro, e grava PNG em `build/telas`. A pintura é em 1x: em 2x, sem janela, o Swing mede o texto numa escala e desenha em outra, e cortava o último dígito dos tempos.
+- `test { forkEvery = 1 }`: os ícones precisam ser ligados antes de a plataforma de teste carregar os vazios.
+- `.github/scripts/screenshot-callback.mjs` fotografa a página de retorno em Chromium, Firefox e WebKit e reprova rolagem lateral, texto abaixo de 16 px e contraste abaixo de 4,5:1.
+- Não testado: aparência e uso dentro da IDE real, nos dois temas; assinatura do painel ao aparecer e sumir; troca de tema com a janela aberta; foco por Tab de verdade; tela de alta densidade.
