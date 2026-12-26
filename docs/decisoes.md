@@ -49,6 +49,7 @@ Cada entrada: opções, escolha e motivo.
 | `SpotifyToolWindowFactory` | `ToolWindowFactory.getAnchor()` | experimental | sobrescrito e chamado |
 | `SpotifyToolWindowFactory` | `ToolWindowFactory.getIcon()` | experimental | sobrescrito e chamado |
 
+- Depois da correção (Actions 51868865259): `Compatible`, sem nenhum uso depreciado ou experimental, em 2026.1.5, 2026.1.5.3, 2026.2.2, 2026.2.7 e 2026.3.2. O sétimo uso depreciado que o Marketplace contou em 2026.1.5 e 2026.2.2 não foi identificado pelo nome, porque a execução de base não incluía essas duas; com a correção ele também sumiu.
 - Sintaxe escolhida (IntelliJ Platform Gradle Plugin 2.18.1): `intellijIdea(versão)` nas dependências; `pluginVerification { ides { create(IntelliJPlatformType.IntellijIdea, versão) } }`; `failureLevel = listOf(FailureLevel...)`. As versões vêm de `-PplatformVersion` e `-PverifyIde`.
 - `failureLevel` derruba o CI em: problema de compatibilidade, uso depreciado, marcado para remoção, experimental, interno, só para sobrescrita, não extensível e plugin inválido. Ficam de fora os avisos de estrutura e `NOT_DYNAMIC`, que não fazem parte do pedido.
 - A matriz tem cinco IDEs: a última correção de cada linha e também 2026.1.5 e 2026.2.2, onde o Marketplace contou sete usos depreciados.
