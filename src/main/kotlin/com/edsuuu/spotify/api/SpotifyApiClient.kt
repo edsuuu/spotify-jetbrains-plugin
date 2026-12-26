@@ -7,6 +7,8 @@ import com.google.gson.Gson
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.diagnostic.logger
+import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
 import java.net.URI
 import java.net.URLEncoder
 import java.net.http.HttpClient
@@ -14,6 +16,8 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.charset.StandardCharsets
 import java.time.Duration
+import java.util.concurrent.TimeUnit
+import javax.imageio.ImageIO
 
 data class ActionResult(val success: Boolean, val error: String? = null) {
     companion object {
@@ -22,15 +26,28 @@ data class ActionResult(val success: Boolean, val error: String? = null) {
     }
 }
 
+/** O limite do HttpRequest para de contar quando chega o cabeçalho; este vale até o fim do corpo. */
+internal fun <T> HttpClient.sendWithin(
+    request: HttpRequest, handler: HttpResponse.BodyHandler<T>, timeoutMs: Long = 20_000,
+): HttpResponse<T> {
+    val exchange = sendAsync(request, handler)
+    try {
+        return exchange.get(timeoutMs, TimeUnit.MILLISECONDS)
+    } finally {
+        exchange.cancel(true)
+    }
+}
+
 /** Um cliente para a IDE inteira: a espera do 429 e a de falha de rede valem para todas as telas. */
 @Service(Service.Level.APP)
 class SpotifyApiClient(private val auth: SpotifyAuthService = SpotifyAuthService.getInstance()) {
 
+    private val log = logger<SpotifyApiClient>()
     private val gson = Gson()
     private val http: HttpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(15))
         .build()
-    private val networkBackoff = RetryBackoff(logger<SpotifyApiClient>())
+    private val networkBackoff = RetryBackoff(log)
 
     @Volatile private var rateLimitedUntilMs = 0L
 
@@ -76,6 +93,17 @@ class SpotifyApiClient(private val auth: SpotifyAuthService = SpotifyAuthService
         return act(method, "/me/tracks?ids=${enc(trackId)}")
     }
 
+    /** Nulo quando a imagem não veio: a capa é opcional e a tela guarda o lugar dela. */
+    fun downloadImage(url: String): BufferedImage? = try {
+        val request = HttpRequest.newBuilder(URI.create(url)).build()
+        val response = http.sendWithin(request, HttpResponse.BodyHandlers.ofByteArray())
+        if (response.statusCode() == 200) ImageIO.read(ByteArrayInputStream(response.body())) else null
+    } catch (exception: Exception) {
+        if (exception is InterruptedException) Thread.currentThread().interrupt()
+        log.debug("Capa não baixada", exception)
+        null
+    }
+
     private fun act(method: String, path: String, body: String = ""): ActionResult =
         when (val result = send(method, path, body)) {
             is Failed -> ActionResult.fail(result.message)
@@ -107,7 +135,7 @@ class SpotifyApiClient(private val auth: SpotifyAuthService = SpotifyAuthService
             is Failed -> return result
         }
         val response = try {
-            http.send(buildRequest(method, path, body, token), HttpResponse.BodyHandlers.ofString())
+            http.sendWithin(buildRequest(method, path, body, token), HttpResponse.BodyHandlers.ofString())
         } catch (exception: Exception) {
             if (exception is InterruptedException) Thread.currentThread().interrupt()
             networkBackoff.recordFailure(NO_CONNECTION, exception)
@@ -127,7 +155,6 @@ class SpotifyApiClient(private val auth: SpotifyAuthService = SpotifyAuthService
         val builder = HttpRequest.newBuilder()
             .uri(URI.create(SpotifyUrls.apiBase + path))
             .header("Authorization", "Bearer $token")
-            .timeout(Duration.ofSeconds(20))
         if (method == "GET") return builder.GET().build()
         return builder
             .header("Content-Type", "application/json")
