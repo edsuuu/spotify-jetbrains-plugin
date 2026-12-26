@@ -194,3 +194,20 @@ Cada entrada: opções, escolha e motivo.
 - A execução 51882829214 estourou os 20 minutos no `playwright install --with-deps`, antes do teste: o espelho do Ubuntu entregou os 140 MB de pacotes a 49 kB/s. Na execução anterior foram 62 MB/s.
 - Opções: (a) limite maior; (b) cache dos navegadores; (c) imagem oficial do Playwright.
 - Escolha: (c). Nesse ritmo (a) pediria uns 48 minutos só de download, e (b) não cobre os pacotes do apt. Custo: a versão aparece na imagem e no `npm install`, e as duas sobem juntas.
+
+## 32. Página do projeto
+
+- Fica em `page/`, estática, com teste em `page.yml` (Chromium, Firefox e WebKit) e publicação em `pages.yml`. O Pages é ligado pelo dono.
+- Prints: 14 pinturas do artefato `telas` da execução 51969440104, commit `a913aa0`, sem edição. Aparecem em 1x, no tamanho nativo, porque pintar em 2x corta texto (entrada 22).
+- Tema e largura: rádios com `:has()` e `light-dark()`, para funcionar sem JavaScript. A escolha não fica guardada entre visitas.
+- A opção de 480 px some abaixo de 560 px de tela; quem já tinha marcado volta a ver a de 320.
+- No celular, os prints das configurações têm rolagem própria. Reduzir deixaria o texto deles ilegível.
+- Barra de estado: só em texto, porque nenhum teste a pinta.
+- Os marcadores do ritmo piscam sem parar, então há uma caixa para pará-los. Com movimento reduzido eles nem começam.
+- Fontes Sofia Sans e Sofia Sans Extra Condensed, OFL 1.1, de `google/fonts`, recortadas para latim. A licença de cada uma está em `page/fonts/`.
+- O aviso da loja cita a 1.0.1, lida na API do Marketplace em 26/12/2026. Quando a 1.0.2 for publicada, a seção "Instalar pelo arquivo" muda.
+- Título da dobra em três linhas, não quatro: as três têm quase a mesma largura e deixam texto e botões na primeira tela em 1440 x 900.
+- A lista do que o painel faz não tem número, porque não há ordem entre os itens. Só os passos da instalação são numerados.
+- O print do aviso de endereço recusado saiu: o teste escreve o aviso à força sobre o endereço certo, um estado que o plugin não produz. O texto já explica o caso.
+- O comando de download passa a execução verde mais recente da `main`. Sem o número, o `gh` pega o artefato `plugin` mais novo de qualquer branch, mesmo de execução reprovada.
+- `pages.yml` chama `page.yml` antes de publicar, então uma página reprovada não vai ao ar. O teste na `main` passou a rodar só por ali.

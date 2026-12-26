@@ -5,6 +5,8 @@ a música atual com capa e barra de progresso, controles de reprodução, modo a
 de reprodução em tempo real e permite favoritar/remover músicas. A faixa atual também aparece
 na barra de status.
 
+Página do projeto: <https://edsuuu.github.io/spotify-jetbrains-plugin/>
+
 Funciona em **qualquer IDE JetBrains** baseada na plataforma IntelliJ (IntelliJ IDEA, PhpStorm,
 WebStorm, PyCharm, GoLand, RubyMine, CLion, Rider…), pois depende apenas de
 `com.intellij.modules.platform`.
@@ -20,7 +22,7 @@ WebStorm, PyCharm, GoLand, RubyMine, CLion, Rider…), pois depende apenas de
 - ⏮ ▶⏸ ⏭ Play / pause, próxima e anterior
 - ⇄ Modo aleatório (liga/desliga; detecta também a ordem aleatória inteligente)
 - 📜 Fila de reprodução em tempo real, com capa de cada faixa
-- ▶ Clicar numa faixa da fila toca ela (mantendo o contexto/fila)
+- ▶ Clicar numa faixa da fila toca ela; se for do álbum ou da playlist atual, continua dali
 - ♥ Favoritar / remover músicas (Liked Songs), no header e no menu de contexto da fila
 - 🔽 Música atual na barra de status (clique abre o player)
 

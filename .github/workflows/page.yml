@@ -1,0 +1,34 @@
+name: Página
+
+on:
+  pull_request:
+    paths: ['page/**', '.github/workflows/page.yml', '.github/scripts/test-page.mjs']
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: page-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # A versão da imagem tem de ser a mesma do npm install.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-resolute
+      options: --user 1001
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --no-save --no-package-lock playwright@1.66.1
+      - run: node .github/scripts/test-page.mjs
+        timeout-minutes: 8
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: page
+          path: build/page
+          if-no-files-found: error
