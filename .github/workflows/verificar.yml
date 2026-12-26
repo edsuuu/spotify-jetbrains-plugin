@@ -2,7 +2,7 @@ name: Verificar
 
 on:
   push:
-    branches: [work/marketplace]
+    branches: [main, work/marketplace]
   workflow_dispatch:
 
 permissions:
