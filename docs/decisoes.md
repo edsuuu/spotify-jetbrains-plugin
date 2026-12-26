@@ -69,7 +69,7 @@ Cada entrada: opções, escolha e motivo.
 
 - O refresh token é lido uma vez, em segundo plano, quando o serviço nasce, e fica em memória. `isAuthorized()` responde pela memória.
 - Gravar e apagar vão para uma fila de uma thread só, na ordem em que foram pedidos.
-- Troca aceita: se outra IDE aberta trocar o token no mesmo cofre, esta só vê o novo depois de reiniciar.
+- Única releitura: quando o Spotify responde `invalid_grant`. Outra IDE aberta usa o mesmo cofre e pode já ter trocado o token; se houver outro guardado, ele é usado, senão a conta é desconectada.
 
 ## 11. Espera depois de falha
 

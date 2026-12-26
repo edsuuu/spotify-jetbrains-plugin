@@ -214,6 +214,21 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
         assertEquals(1, hitsOf(TOKEN))
     }
 
+    fun `test invalid_grant adopts the token another ide stored`() {
+        replies[PLAYER] = { Reply(204) }
+        replies[TOKEN] = { sent ->
+            if (sent.contains("refresh_token=refresh-1")) Reply(400, """{"error":"invalid_grant"}""")
+            else token("access-1")
+        }
+        auth.awaitVaultRead()
+        vault.refreshToken = "refresh-2"
+
+        assertEquals(SpotifyResult.Empty, api.getPlaybackState())
+        assertTrue(auth.isAuthorized())
+        assertEquals("refresh-2", vault.refreshToken)
+        assertEquals(2, hitsOf(TOKEN))
+    }
+
     fun `test vault is read once and never on the ui thread`() {
         replies[PLAYER] = { Reply(204) }
         replies[TOKEN] = { token("access-1", refresh = "refresh-2") }

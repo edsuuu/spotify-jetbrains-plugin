@@ -262,15 +262,27 @@ class SpotifyAuthService : Disposable {
                 saveTokens(token, token.refreshToken ?: refresh)
                 return Loaded(token.accessToken)
             }
-            if (token.error == "invalid_grant") {
+        }
+        if (token.error == "invalid_grant") return replaceRefusedToken(refresh)
+        val error = "O Spotify recusou a renovação do acesso (${token.error ?: "sem motivo"}). Confira o Client ID."
+        refreshBackoff.recordFailure(error)
+        return Failed(error)
+    }
+
+    /** Outra IDE aberta usa o mesmo cofre e pode ter trocado o token antes: só desconecta se não houver outro lá. */
+    private fun replaceRefusedToken(refused: String): SpotifyResult<String> {
+        val stored = CompletableFuture.supplyAsync(::storedRefreshToken, vaultExecutor).join()
+        val replacement = synchronized(this) {
+            if (refreshToken != refused) return accessToken?.let { Loaded(it) } ?: Empty
+            if (stored == null || stored == refused) {
                 log.warn("O Spotify não aceita mais o acesso salvo; é preciso conectar de novo")
                 clearTokens()
                 return Empty
             }
+            refreshToken = stored
+            stored
         }
-        val error = "O Spotify recusou a renovação do acesso (${token.error ?: "sem motivo"}). Confira o Client ID."
-        refreshBackoff.recordFailure(error)
-        return Failed(error)
+        return refreshAccessToken(replacement)
     }
 
     private fun postToken(form: String): TokenResponse {
@@ -318,13 +330,15 @@ class SpotifyAuthService : Disposable {
     private fun credentialAttributes(): CredentialAttributes =
         CredentialAttributes(generateServiceName("Spotify Player", "refresh-token"))
 
+    private fun storedRefreshToken(): String? = try {
+        PasswordSafe.instance.getPassword(credentialAttributes())?.takeIf { it.isNotEmpty() }
+    } catch (exception: Exception) {
+        log.warn("Não consegui ler o cofre de senhas", exception)
+        null
+    }
+
     private fun readVault() {
-        val stored = try {
-            PasswordSafe.instance.getPassword(credentialAttributes())?.takeIf { it.isNotEmpty() }
-        } catch (exception: Exception) {
-            log.warn("Não consegui ler o cofre de senhas", exception)
-            null
-        }
+        val stored = storedRefreshToken()
         synchronized(this) {
             if (!refreshTokenChanged) refreshToken = stored
         }
