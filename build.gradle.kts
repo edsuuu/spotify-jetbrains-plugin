@@ -1,5 +1,7 @@
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask.FailureLevel
+import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 
 plugins {
     id("java")
@@ -40,6 +42,16 @@ intellijPlatform {
         }
     }
     pluginVerification {
+        failureLevel = listOf(
+            FailureLevel.COMPATIBILITY_PROBLEMS,
+            FailureLevel.DEPRECATED_API_USAGES,
+            FailureLevel.SCHEDULED_FOR_REMOVAL_API_USAGES,
+            FailureLevel.EXPERIMENTAL_API_USAGES,
+            FailureLevel.INTERNAL_API_USAGES,
+            FailureLevel.OVERRIDE_ONLY_API_USAGES,
+            FailureLevel.NON_EXTENDABLE_API_USAGES,
+            FailureLevel.INVALID_PLUGIN,
+        )
         ides {
             verifyIde?.let { create(IntelliJPlatformType.IntellijIdea, it) }
         }
@@ -58,4 +70,8 @@ tasks {
 
 kotlin {
     jvmToolchain(21)
+    compilerOptions {
+        // Sem isto o Kotlin copia os métodos padrão das interfaces da plataforma, inclusive os depreciados.
+        jvmDefault = JvmDefaultMode.NO_COMPATIBILITY
+    }
 }
