@@ -188,3 +188,9 @@ Cada entrada: opções, escolha e motivo.
 ## 30. Imagens do README
 
 - `docs/painel-claro.png` e `docs/painel-escuro.png` são as pinturas `painel-tocando-*-480.png` do artefato `telas` do CI, com faixas fictícias. Não são capturas da IDE; as da página do Marketplace continuam com o dono.
+
+## 31. Navegadores do CI pela imagem do Playwright
+
+- A execução 51882829214 estourou os 20 minutos no `playwright install --with-deps`, antes do teste: o espelho do Ubuntu entregou os 140 MB de pacotes a 49 kB/s. Na execução anterior foram 62 MB/s.
+- Opções: (a) limite maior; (b) cache dos navegadores; (c) imagem oficial do Playwright.
+- Escolha: (c). Nesse ritmo (a) pediria uns 48 minutos só de download, e (b) não cobre os pacotes do apt. Custo: a versão aparece na imagem e no `npm install`, e as duas sobem juntas.

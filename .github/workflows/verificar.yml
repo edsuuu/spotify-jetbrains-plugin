@@ -47,17 +47,17 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Navegadores e pacotes do sistema já vêm na imagem, sem apt. A versão tem de ser a mesma do npm install.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-resolute
+      options: --user 1001
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
       - uses: actions/download-artifact@v8
         with:
           name: telas
           path: build/telas
-      - run: npm install --no-save --no-package-lock playwright@1.66
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm install --no-save --no-package-lock playwright@1.66.1
       - run: node .github/scripts/screenshot-callback.mjs
       - uses: actions/upload-artifact@v7
         if: always()
