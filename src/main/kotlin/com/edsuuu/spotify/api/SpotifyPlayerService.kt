@@ -50,9 +50,9 @@ class SpotifyPlayerService(
 
     fun refresh() = schedule(0)
 
-    fun setSaved(trackId: String, saved: Boolean): ActionResult {
-        val result = api.setSaved(trackId, saved)
-        if (result.success) publish { it.copy(saved = it.saved + (trackId to saved)) }
+    fun setSaved(uri: String, saved: Boolean): ActionResult {
+        val result = api.setSaved(uri, saved)
+        if (result.success) publish { it.copy(saved = it.saved + (uri to saved)) }
         return result
     }
 
@@ -107,8 +107,8 @@ class SpotifyPlayerService(
             is Empty -> emptyList()
             is Failed -> state.queue
         }
-        val ids = (listOfNotNull(playback?.item?.id) + queue.mapNotNull { it.id }).distinct()
-        val saved = api.areSaved(ids)
+        val uris = (listOf(playback?.item) + queue).mapNotNull { it?.libraryUri }.distinct()
+        val saved = api.areSaved(uris)
         publish { it.copy(queue = queue, saved = if (saved is Loaded) saved.value else it.saved) }
     }
 

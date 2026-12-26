@@ -16,6 +16,9 @@ data class Track(
     val album: Album?,
     @SerializedName("duration_ms") val durationMs: Long?,
 ) {
+    /** Nulo em arquivo local: tem uri, mas o Spotify não o guarda na biblioteca. */
+    val libraryUri: String? get() = uri?.takeIf { id != null }
+
     fun artistNames(): String = artists.orEmpty().mapNotNull { it.name }.joinToString(", ")
 
     /** A menor imagem que cobre [pixels]; se nenhuma cobrir, a maior que houver. */

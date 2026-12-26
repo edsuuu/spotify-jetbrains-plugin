@@ -28,6 +28,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.IconLoader
 import com.intellij.ui.IdeBorderFactory
 import com.intellij.ui.JBColor
+import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBScrollPane
@@ -197,7 +198,7 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
 
         queueList.selectionMode = ListSelectionModel.SINGLE_SELECTION
         queueList.cellRenderer = TrackRenderer()
-        queueList.emptyText.text = "Fila vazia"
+        queueList.emptyText.setText("Fila vazia", SimpleTextAttributes(SimpleTextAttributes.STYLE_PLAIN, SECONDARY_TEXT))
         queueList.setExpandableItemsEnabled(false)
         queueList.accessibleContext.accessibleName = QUEUE_TITLE
         val queueScroll = JBScrollPane(queueList).apply {
@@ -276,15 +277,15 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
         val index = queueList.locationToIndex(event.point)
         if (index < 0) return
         queueList.selectedIndex = index
-        val id = queueModel.getElementAt(index).id ?: return
-        val isSaved = state.saved[id] == true
+        val uri = queueModel.getElementAt(index).libraryUri ?: return
+        val isSaved = state.saved[uri] == true
         val menu = JPopupMenu()
-        menu.add(if (isSaved) REMOVE_FAVORITE else ADD_FAVORITE).addActionListener { setSaved(id, !isSaved) }
+        menu.add(if (isSaved) REMOVE_FAVORITE else ADD_FAVORITE).addActionListener { setSaved(uri, !isSaved) }
         menu.show(queueList, event.x, event.y)
     }
 
-    private fun setSaved(trackId: String, isSaved: Boolean) {
-        runInBg({ player.setSaved(trackId, isSaved) }) { result -> if (!result.success) notifyError(result.error) }
+    private fun setSaved(uri: String, isSaved: Boolean) {
+        runInBg({ player.setSaved(uri, isSaved) }) { result -> if (!result.success) notifyError(result.error) }
     }
 
     internal fun render(newState: PlayerState) {
@@ -423,15 +424,15 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
 
     private inner class FavoriteAction : DumbAwareToggleAction() {
         override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
-        override fun isSelected(event: AnActionEvent): Boolean = state.saved[currentTrack?.id] == true
+        override fun isSelected(event: AnActionEvent): Boolean = state.saved[currentTrack?.libraryUri] == true
 
         override fun setSelected(event: AnActionEvent, isOn: Boolean) {
-            setSaved(currentTrack?.id ?: return, isOn)
+            setSaved(currentTrack?.libraryUri ?: return, isOn)
         }
 
         override fun update(event: AnActionEvent) {
             super.update(event)
-            event.presentation.isEnabled = currentTrack?.id != null
+            event.presentation.isEnabled = currentTrack?.libraryUri != null
             event.presentation.show(
                 text = if (isSelected(event)) REMOVE_FAVORITE else ADD_FAVORITE,
                 icon = if (isSelected(event)) HEART_FILLED_ICON else HEART_ICON,

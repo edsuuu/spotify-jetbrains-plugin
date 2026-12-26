@@ -208,7 +208,7 @@ class SpotifyPanelTest : BasePlatformTestCase() {
         playback = playback(track(1)),
         playbackAtMs = System.currentTimeMillis(),
         queue = (2..12).map(::track),
-        saved = mapOf("faixa-1" to true),
+        saved = mapOf("spotify:track:faixa-1" to true),
     )
 
     private fun paint(name: String, panel: SpotifyPanel, state: PlayerState, size: Dimension) {

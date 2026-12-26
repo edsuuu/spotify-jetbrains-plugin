@@ -89,6 +89,7 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
     private val vault = FakeVault("refresh-1")
     private val replies = ConcurrentHashMap<String, (String) -> Reply>()
     private val hits = ConcurrentHashMap<String, AtomicInteger>()
+    private val requestLines = CopyOnWriteArrayList<String>()
     private lateinit var server: HttpServer
     private lateinit var auth: SpotifyAuthService
     private lateinit var api: SpotifyApiClient
@@ -102,6 +103,7 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
         server.createContext("/") { exchange ->
             val path = exchange.requestURI.path
             hits.computeIfAbsent(path) { AtomicInteger() }.incrementAndGet()
+            requestLines += "${exchange.requestMethod} ${exchange.requestURI}"
             val sent = exchange.requestBody.readBytes().decodeToString()
             val authorization = exchange.requestHeaders.getFirst("Authorization").orEmpty()
             val reply = replies[path]?.invoke(sent.ifEmpty { authorization }) ?: Reply(404)
@@ -208,6 +210,27 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
         assertTrue(api.next().success)
     }
 
+    fun `test favorites use the library routes with uris`() {
+        replies[LIBRARY] = { Reply(200) }
+        replies[CONTAINS] = { Reply(200, "[true,false]") }
+
+        assertTrue(api.setSaved("spotify:track:a", true).success)
+        assertTrue(api.setSaved("spotify:track:a", false).success)
+        assertEquals(
+            SpotifyResult.Loaded(mapOf("spotify:track:a" to true, "spotify:episode:b" to false)),
+            api.areSaved(listOf("spotify:track:a", "spotify:episode:b")),
+        )
+
+        assertEquals(
+            listOf(
+                "PUT /me/library?uris=spotify%3Atrack%3Aa",
+                "DELETE /me/library?uris=spotify%3Atrack%3Aa",
+                "GET /me/library/contains?uris=spotify%3Atrack%3Aa,spotify%3Aepisode%3Ab",
+            ),
+            requestLines.filter { LIBRARY in it },
+        )
+    }
+
     fun `test invalid_grant forgets the refresh token`() {
         replies[TOKEN] = { Reply(400, """{"error":"invalid_grant"}""") }
 
@@ -294,7 +317,7 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
         assertTrue("$requests requisições", requests in cyclesOf(first)..cyclesOf(first) + 1)
         assertEquals(cyclesOf(first), cyclesOf(second))
         assertEquals("fila a cada três ciclos", 2, hitsOf(QUEUE))
-        assertTrue(first.last().saved.getValue("track-1"))
+        assertTrue(first.last().saved.getValue("spotify:track:track-1"))
 
         Thread.sleep(1_500)
         assertEquals("sem assinante não há requisição", requests, hitsOf(PLAYER))
@@ -515,7 +538,8 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
         private const val PLAYER = "/me/player"
         private const val QUEUE = "/me/player/queue"
         private const val NEXT = "/me/player/next"
-        private const val CONTAINS = "/me/tracks/contains"
+        private const val LIBRARY = "/me/library"
+        private const val CONTAINS = "$LIBRARY/contains"
 
         private fun token(access: String, refresh: String? = null) = Reply(
             200,
@@ -525,7 +549,7 @@ class SpotifyNetworkTest : BasePlatformTestCase() {
 
         private fun playing(name: String) = Reply(
             200,
-            """{"is_playing":true,"progress_ms":1000,"item":{"id":"track-1","name":"$name","duration_ms":200000}}""",
+            """{"is_playing":true,"progress_ms":1000,"item":{"id":"track-1","uri":"spotify:track:track-1","name":"$name","duration_ms":200000}}""",
         )
     }
 }

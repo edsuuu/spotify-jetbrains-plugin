@@ -56,11 +56,12 @@ class SpotifyApiClient(private val auth: SpotifyAuthService = SpotifyAuthService
     fun getPlaybackState(): SpotifyResult<PlaybackState> =
         read("/me/player?additional_types=track,episode", PlaybackState::class.java)
 
-    fun areSaved(ids: List<String>): SpotifyResult<Map<String, Boolean>> {
-        if (ids.isEmpty()) return Loaded(emptyMap())
-        val query = ids.joinToString(",") { enc(it) }
-        return when (val flags = read("/me/tracks/contains?ids=$query", BooleanArray::class.java)) {
-            is Loaded -> Loaded(ids.zip(flags.value.toList()).toMap())
+    fun areSaved(uris: List<String>): SpotifyResult<Map<String, Boolean>> {
+        if (uris.isEmpty()) return Loaded(emptyMap())
+        val asked = uris.take(MAX_LIBRARY_URIS)
+        val query = asked.joinToString(",") { enc(it) }
+        return when (val flags = read("/me/library/contains?uris=$query", BooleanArray::class.java)) {
+            is Loaded -> Loaded(asked.zip(flags.value.toList()).toMap())
             is Empty -> Empty
             is Failed -> flags
         }
@@ -88,9 +89,9 @@ class SpotifyApiClient(private val auth: SpotifyAuthService = SpotifyAuthService
         return playTrack(trackUri)
     }
 
-    fun setSaved(trackId: String, saved: Boolean): ActionResult {
+    fun setSaved(uri: String, saved: Boolean): ActionResult {
         val method = if (saved) "PUT" else "DELETE"
-        return act(method, "/me/tracks?ids=${enc(trackId)}")
+        return act(method, "/me/library?uris=${enc(uri)}")
     }
 
     /** Nulo quando a imagem não veio: a capa é opcional e a tela guarda o lugar dela. */
@@ -176,6 +177,7 @@ class SpotifyApiClient(private val auth: SpotifyAuthService = SpotifyAuthService
 
     companion object {
         const val NO_CONNECTION = "Sem conexão com o Spotify."
+        private const val MAX_LIBRARY_URIS = 40
         private const val RATE_LIMITED = "Muitas requisições — aguarde um instante."
         private const val SESSION_EXPIRED = "Sessão expirada. Reconecte nas configurações."
 
