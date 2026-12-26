@@ -77,5 +77,7 @@ kotlin {
     compilerOptions {
         // Sem isto o Kotlin copia os métodos padrão das interfaces da plataforma, inclusive os depreciados.
         jvmDefault = JvmDefaultMode.NO_COMPATIBILITY
+        // A IDE instalada pode trazer metadados de um Kotlin mais novo. O ZIP de envio sai da IDE baixada, sem isto.
+        if (platformVersion == null) freeCompilerArgs.add("-Xskip-metadata-version-check")
     }
 }
