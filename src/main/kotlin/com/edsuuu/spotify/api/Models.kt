@@ -16,10 +16,16 @@ data class Track(
     val album: Album?,
     @SerializedName("duration_ms") val durationMs: Long?,
 ) {
+    /** Nulo em arquivo local: tem uri, mas o Spotify não o guarda na biblioteca. */
+    val libraryUri: String? get() = uri?.takeIf { id != null }
+
     fun artistNames(): String = artists.orEmpty().mapNotNull { it.name }.joinToString(", ")
 
-    fun thumbnailUrl(): String? =
-        album?.images?.minByOrNull { it.width ?: Int.MAX_VALUE }?.url
+    /** A menor imagem que cobre [pixels]; se nenhuma cobrir, a maior que houver. */
+    fun imageUrl(pixels: Int): String? {
+        val images = album?.images.orEmpty().sortedBy { it.width ?: 0 }
+        return (images.firstOrNull { (it.width ?: 0) >= pixels } ?: images.lastOrNull())?.url
+    }
 }
 
 data class QueueResponse(
@@ -45,4 +51,19 @@ data class TokenResponse(
     @SerializedName("token_type") val tokenType: String?,
     val error: String?,
     @SerializedName("error_description") val errorDescription: String?,
+)
+
+sealed interface SpotifyResult<out T> {
+    data class Loaded<T>(val value: T) : SpotifyResult<T>
+    data object Empty : SpotifyResult<Nothing>
+    data class Failed(val message: String) : SpotifyResult<Nothing>
+}
+
+data class PlayerState(
+    val connected: Boolean = false,
+    val playback: PlaybackState? = null,
+    val playbackAtMs: Long = 0,
+    val queue: List<Track> = emptyList(),
+    val saved: Map<String, Boolean> = emptyMap(),
+    val error: String? = null,
 )

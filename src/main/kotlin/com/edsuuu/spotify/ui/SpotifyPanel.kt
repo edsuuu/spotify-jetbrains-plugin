@@ -1,44 +1,64 @@
 package com.edsuuu.spotify.ui
 
 import com.edsuuu.spotify.api.ActionResult
-import com.edsuuu.spotify.api.PlaybackState
+import com.edsuuu.spotify.api.PlayerState
 import com.edsuuu.spotify.api.SpotifyApiClient
-import com.edsuuu.spotify.api.SpotifyAuthService
+import com.edsuuu.spotify.api.SpotifyPlayerService
 import com.edsuuu.spotify.api.Track
 import com.edsuuu.spotify.settings.SpotifyConfigurable
+import com.intellij.icons.AllIcons
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.ActionToolbar
+import com.intellij.openapi.actionSystem.ActionUpdateThread
+import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.actionSystem.Presentation
+import com.intellij.openapi.actionSystem.toolbarLayout.ToolbarLayoutStrategy
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.options.ShowSettingsUtil
+import com.intellij.openapi.project.DumbAwareAction
+import com.intellij.openapi.project.DumbAwareToggleAction
 import com.intellij.openapi.project.Project
-import com.intellij.ui.ColorUtil
-import com.intellij.ui.components.JBList
+import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.IconLoader
+import com.intellij.ui.IdeBorderFactory
+import com.intellij.ui.JBColor
+import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.components.JBLabel
+import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBScrollPane
+import com.intellij.ui.scale.JBUIScale
+import com.intellij.ui.scale.ScaleContext
 import com.intellij.util.concurrency.AppExecutorUtil
+import com.intellij.util.ui.EmptyIcon
+import com.intellij.util.ui.ImageUtil
+import com.intellij.util.ui.JBFont
+import com.intellij.util.ui.JBImageIcon
 import com.intellij.util.ui.JBUI
-import com.intellij.util.ui.UIUtil
+import com.intellij.xml.util.XmlStringUtil
 import java.awt.BorderLayout
 import java.awt.CardLayout
 import java.awt.Component
 import java.awt.Cursor
-import java.awt.Dimension
 import java.awt.FlowLayout
-import java.awt.Font
+import java.awt.GridBagConstraints
+import java.awt.GridBagLayout
+import java.awt.event.ContainerAdapter
+import java.awt.event.ContainerEvent
+import java.awt.event.HierarchyEvent
+import java.awt.event.KeyEvent
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
-import java.net.URI
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.TimeUnit
-import javax.imageio.ImageIO
-import javax.swing.BorderFactory
 import javax.swing.Box
 import javax.swing.BoxLayout
 import javax.swing.DefaultListCellRenderer
 import javax.swing.DefaultListModel
-import javax.swing.ImageIcon
+import javax.swing.Icon
 import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JLabel
@@ -46,60 +66,59 @@ import javax.swing.JList
 import javax.swing.JPanel
 import javax.swing.JPopupMenu
 import javax.swing.JProgressBar
+import javax.swing.KeyStroke
 import javax.swing.ListSelectionModel
 import javax.swing.ScrollPaneConstants
 import javax.swing.SwingConstants
+import javax.swing.Timer
+import kotlin.math.ceil
 
 class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Disposable {
 
-    private val auth = SpotifyAuthService.getInstance()
-    private val api = SpotifyApiClient(auth)
+    private val api = SpotifyApiClient.getInstance()
+    private val player = SpotifyPlayerService.getInstance()
 
     private val albumArt = JLabel().apply {
-        preferredSize = Dimension(56, 56)
+        preferredSize = JBUI.size(ALBUM_ART)
         horizontalAlignment = SwingConstants.CENTER
     }
-    private val titleLabel = JBLabel("—").apply { font = font.deriveFont(Font.BOLD, 13f) }
-    private val artistLabel = JBLabel(" ").apply { foreground = UIUtil.getContextHelpForeground() }
-    private val favoriteButton = glyphButton("♡", "Favoritar / remover dos favoritos", 13f).apply {
-        isContentAreaFilled = false
-        isBorderPainted = false
-        margin = JBUI.emptyInsets()
+    private val titleLabel = plainTextLabel().apply { font = JBFont.label().asBold() }
+    private val artistLabel = plainTextLabel().apply { foreground = SECONDARY_TEXT }
+    private val progressBar = JProgressBar(0, 1000).apply {
+        isStringPainted = false
+        accessibleContext.accessibleName = "Progresso da faixa"
     }
-    private val progressBar = JProgressBar(0, 1000).apply { isStringPainted = false }
     private val elapsedLabel = timeLabel()
     private val totalLabel = timeLabel()
-    private val prevButton = flatButton("⏮", "Anterior", 16f)
-    private val playPauseButton = flatButton("▶", "Play / Pause", 20f)
-    private val nextButton = flatButton("⏭", "Próxima", 16f)
-    private val shuffleButton = flatButton("⇄", "Modo aleatório (ativar/desativar)", 17f)
+    private val statusLine = WrappingLabel().apply { isVisible = false }
     private val queueModel = DefaultListModel<Track>()
 
     private val queueList = object : JBList<Track>(queueModel) {
         override fun getScrollableTracksViewportWidth(): Boolean = true
     }
 
+    private val controlsToolbar = createToolbar(
+        ControlAction("Anterior", AllIcons.Actions.Play_back, api::previous),
+        PlayPauseAction(),
+        ControlAction("Próxima", AllIcons.Actions.Play_forward, api::next),
+        ShuffleAction(),
+    )
+    private val favoriteToolbar = createToolbar(FavoriteAction())
+
     private val cardLayout = CardLayout()
     private val cards = JPanel(cardLayout)
-    private var poller: ScheduledFuture<*>? = null
-    private val smoothTimer = javax.swing.Timer(250) { tickSmooth() }
-    private var pollCount = 0
+    private var subscription: Disposable? = null
+    private val smoothTimer = Timer(250) { tickSmooth() }
 
-    @Volatile private var currentTrack: Track? = null
-    @Volatile private var currentSaved: Boolean = false
-    private val savedMap = HashMap<String, Boolean>()
-    private var lastArtUrl: String? = null
-    private val queueArtCache = HashMap<String, ImageIcon>()
-    private val queueArtLoading = HashSet<String>()
+    @Volatile private var state = PlayerState()
+    private val covers = HashMap<String, Icon>()
+    private val coverRetryAtMs = HashMap<String, Long>()
     private var hoveredIndex = -1
 
-    @Volatile private var isPlaying = false
-    @Volatile private var shuffleOn = false
-    @Volatile private var smartShuffleOn = false
-    @Volatile private var currentContextUri: String? = null
-    @Volatile private var authProgressMs = 0L
-    @Volatile private var authWallMs = 0L
-    @Volatile private var durationMs = 0L
+    private val currentTrack: Track? get() = state.playback?.item
+    private val isPlaying: Boolean get() = state.playback?.isPlaying == true
+    private val isShuffleOn: Boolean get() = state.playback?.shuffleState == true
+    private val isSmartShuffleOn: Boolean get() = state.playback?.smartShuffle == true
 
     init {
         cards.add(buildSetupCard(), CARD_SETUP)
@@ -107,122 +126,144 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
         add(cards, BorderLayout.CENTER)
         cardLayout.show(cards, CARD_SETUP)
 
-        wireActions()
+        wireQueue()
+        addHierarchyListener { event ->
+            if (event.changeFlags and HierarchyEvent.SHOWING_CHANGED.toLong() != 0L) followPlayer(isShowing)
+        }
+    }
+
+    private fun followPlayer(isVisible: Boolean) {
+        subscription?.let { Disposer.dispose(it) }
+        subscription = null
+        smoothTimer.stop()
+        if (!isVisible) return
+        val visiblePeriod = Disposer.newDisposable("Spotify panel visible")
+        if (!Disposer.tryRegister(this, visiblePeriod)) return
+        subscription = visiblePeriod
         smoothTimer.start()
-        poller = AppExecutorUtil.getAppScheduledExecutorService()
-            .scheduleWithFixedDelay(::pollOnce, 300, 1000, TimeUnit.MILLISECONDS)
+        player.subscribe(visiblePeriod, isPanel = true) { state -> onEdt { render(state) } }
     }
 
     private fun buildSetupCard(): JComponent {
-        val panel = JPanel()
-        panel.layout = BoxLayout(panel, BoxLayout.Y_AXIS)
-        panel.border = JBUI.Borders.empty(24, 16)
-        val msg = JBLabel(
+        val message = JBLabel(
             "<html><div style='text-align:center'><b>Spotify Player</b><br><br>" +
-                "Conecte sua conta do Spotify para começar.</div></html>"
-        ).apply { alignmentX = Component.CENTER_ALIGNMENT }
+                "Conecte sua conta do Spotify<br>para começar.</div></html>"
+        )
         val openSettings = JButton("Abrir configurações").apply {
-            alignmentX = Component.CENTER_ALIGNMENT
             cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
             addActionListener {
                 ShowSettingsUtil.getInstance().showSettingsDialog(project, SpotifyConfigurable::class.java)
             }
         }
-        panel.add(Box.createVerticalGlue())
-        panel.add(msg)
-        panel.add(Box.createVerticalStrut(16))
-        panel.add(openSettings)
-        panel.add(Box.createVerticalGlue())
-        return panel
+        val firstColumn = GridBagConstraints().apply { gridx = 0; insets = JBUI.insets(8) }
+        return JPanel(GridBagLayout()).apply {
+            add(message, firstColumn)
+            add(openSettings, firstColumn)
+        }
     }
 
     private fun buildPlayerCard(): JComponent {
-        val root = JPanel(BorderLayout(0, 8)).apply { border = JBUI.Borders.empty(10) }
+        val root = JPanel(BorderLayout(0, JBUI.scale(8))).apply { border = JBUI.Borders.empty(10) }
 
-        val texts = JPanel(BorderLayout()).apply {
-            isOpaque = false
+        val texts = JPanel(BorderLayout(0, JBUI.scale(2))).apply {
             add(titleLabel, BorderLayout.NORTH)
-            add(artistLabel, BorderLayout.CENTER)
+            add(artistLabel, BorderLayout.SOUTH)
         }
-        val header = JPanel(BorderLayout(8, 0)).apply {
+        val centeredTexts = JPanel(GridBagLayout()).apply {
+            add(texts, GridBagConstraints().apply { weightx = 1.0; fill = GridBagConstraints.HORIZONTAL })
+        }
+        val favorite = JPanel(GridBagLayout()).apply { add(favoriteToolbar.component) }
+        val header = JPanel(BorderLayout(JBUI.scale(8), 0)).apply {
             add(albumArt, BorderLayout.WEST)
-            add(texts, BorderLayout.CENTER)
-            add(favoriteButton, BorderLayout.EAST)
+            add(centeredTexts, BorderLayout.CENTER)
+            add(favorite, BorderLayout.EAST)
         }
 
-        val progress = JPanel(BorderLayout(6, 0)).apply {
+        val progress = JPanel(BorderLayout(JBUI.scale(6), 0)).apply {
             add(elapsedLabel, BorderLayout.WEST)
             add(progressBar, BorderLayout.CENTER)
             add(totalLabel, BorderLayout.EAST)
         }
 
-        val controls = JPanel(FlowLayout(FlowLayout.CENTER, 14, 2)).apply {
-            add(prevButton); add(playPauseButton); add(nextButton); add(shuffleButton)
-        }
+        val controls = JPanel(FlowLayout(FlowLayout.CENTER, 0, 0)).apply { add(controlsToolbar.component) }
 
         val north = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
             add(header)
-            add(Box.createVerticalStrut(8))
+            add(Box.createVerticalStrut(JBUI.scale(8)))
             add(progress)
-            add(Box.createVerticalStrut(4))
+            add(Box.createVerticalStrut(JBUI.scale(4)))
             add(controls)
         }
 
         queueList.selectionMode = ListSelectionModel.SINGLE_SELECTION
         queueList.cellRenderer = TrackRenderer()
-        queueList.emptyText.text = "Fila vazia"
+        queueList.emptyText.setText("Fila vazia", SimpleTextAttributes(SimpleTextAttributes.STYLE_PLAIN, SECONDARY_TEXT))
         queueList.setExpandableItemsEnabled(false)
+        queueList.accessibleContext.accessibleName = QUEUE_TITLE
         val queueScroll = JBScrollPane(queueList).apply {
-            border = BorderFactory.createTitledBorder("Próximas na fila")
+            border = JBUI.Borders.empty()
             horizontalScrollBarPolicy = ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER
+        }
+        val queue = JPanel(BorderLayout()).apply {
+            border = IdeBorderFactory.createTitledBorder(QUEUE_TITLE, false)
+            add(queueScroll, BorderLayout.CENTER)
         }
 
         root.add(north, BorderLayout.NORTH)
-        root.add(queueScroll, BorderLayout.CENTER)
+        root.add(queue, BorderLayout.CENTER)
+        root.add(statusLine, BorderLayout.SOUTH)
         return root
     }
 
-    private fun wireActions() {
-        prevButton.addActionListener { control { api.previous() } }
-        nextButton.addActionListener { control { api.next() } }
-        playPauseButton.addActionListener {
-            control { if (isPlaying) api.pause() else api.play() }
-        }
-        shuffleButton.addActionListener { control { api.setShuffle(!shuffleOn) } }
-        favoriteButton.addActionListener {
-            val id = currentTrack?.id ?: return@addActionListener
-            val want = !currentSaved
-            runInBg({ api.setSaved(id, want) }) { r ->
-                if (r.success) {
-                    currentSaved = want
-                    savedMap[id] = want
-                    renderFavorite()
-                } else notifyError(r.error)
+    /** A plataforma só deixa focar os botões da barra com leitor de tela ligado; aqui o Tab chega neles sempre. */
+    private fun createToolbar(vararg actions: AnAction): ActionToolbar {
+        val toolbar = ActionManager.getInstance()
+            .createActionToolbar("SpotifyPlayer", DefaultActionGroup(*actions), true)
+        toolbar.targetComponent = this
+        toolbar.layoutStrategy = ToolbarLayoutStrategy.NOWRAP_STRATEGY
+        toolbar.isReservePlaceAutoPopupIcon = false
+        toolbar.component.border = JBUI.Borders.empty()
+        toolbar.component.isOpaque = false
+        toolbar.component.addContainerListener(object : ContainerAdapter() {
+            override fun componentAdded(event: ContainerEvent) {
+                event.child.isFocusable = true
             }
-        }
+        })
+        return toolbar
+    }
+
+    private fun wireQueue() {
         queueList.cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+        queueList.registerKeyboardAction(
+            { playFromQueue(queueList.selectedIndex) },
+            KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0),
+            JComponent.WHEN_FOCUSED,
+        )
         queueList.addMouseListener(object : MouseAdapter() {
-            override fun mousePressed(e: MouseEvent) = maybePopup(e)
-            override fun mouseReleased(e: MouseEvent) = maybePopup(e)
-            override fun mouseExited(e: MouseEvent) = setHovered(-1)
-            override fun mouseClicked(e: MouseEvent) {
-                if (e.button != MouseEvent.BUTTON1 || e.clickCount != 1) return
-                val index = queueList.locationToIndex(e.point)
-                if (index < 0) return
-                if (queueList.getCellBounds(index, index)?.contains(e.point) != true) return
-                val uri = queueModel.getElementAt(index).uri ?: return
-                val context = currentContextUri
-                control { api.playTrackInContext(uri, context) }
+            override fun mousePressed(event: MouseEvent) = maybePopup(event)
+            override fun mouseReleased(event: MouseEvent) = maybePopup(event)
+            override fun mouseExited(event: MouseEvent) = setHovered(-1)
+            override fun mouseClicked(event: MouseEvent) {
+                if (event.button == MouseEvent.BUTTON1 && event.clickCount == 1) playFromQueue(rowAt(event))
             }
         })
         queueList.addMouseMotionListener(object : MouseAdapter() {
-            override fun mouseMoved(e: MouseEvent) {
-                val index = queueList.locationToIndex(e.point)
-                val onRow = index >= 0 && queueList.getCellBounds(index, index)?.contains(e.point) == true
-                setHovered(if (onRow) index else -1)
-            }
+            override fun mouseMoved(event: MouseEvent) = setHovered(rowAt(event))
         })
+    }
+
+    private fun rowAt(event: MouseEvent): Int {
+        val index = queueList.locationToIndex(event.point)
+        val isOnRow = index >= 0 && queueList.getCellBounds(index, index)?.contains(event.point) == true
+        return if (isOnRow) index else -1
+    }
+
+    private fun playFromQueue(index: Int) {
+        if (index < 0) return
+        val uri = queueModel.getElementAt(index).uri ?: return
+        val context = state.playback?.context?.uri
+        control { api.playTrackInContext(uri, context) }
     }
 
     private fun setHovered(index: Int) {
@@ -231,148 +272,96 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
         queueList.repaint()
     }
 
-    private fun maybePopup(e: MouseEvent) {
-        if (!e.isPopupTrigger) return
-        val index = queueList.locationToIndex(e.point)
+    private fun maybePopup(event: MouseEvent) {
+        if (!event.isPopupTrigger) return
+        val index = queueList.locationToIndex(event.point)
         if (index < 0) return
         queueList.selectedIndex = index
-        val track = queueModel.getElementAt(index)
-        val id = track.id ?: return
-        val saved = savedMap[id] == true
+        val uri = queueModel.getElementAt(index).libraryUri ?: return
+        val isSaved = state.saved[uri] == true
         val menu = JPopupMenu()
-        val item = menu.add(if (saved) "Remover dos favoritos" else "Favoritar")
-        item.addActionListener {
-            runInBg({ api.setSaved(id, !saved) }) { r ->
-                if (r.success) { savedMap[id] = !saved } else notifyError(r.error)
-            }
-        }
-        menu.show(queueList, e.x, e.y)
+        menu.add(if (isSaved) REMOVE_FAVORITE else ADD_FAVORITE).addActionListener { setSaved(uri, !isSaved) }
+        menu.show(queueList, event.x, event.y)
     }
 
-    @Synchronized
-    private fun pollOnce() {
-        val ready = auth.isConfigured() && auth.isAuthorized()
-        onEdt { cardLayout.show(cards, if (ready) CARD_PLAYER else CARD_SETUP) }
-        if (!ready) return
-
-        try {
-            val state = api.getPlaybackState()
-            applyPlayback(state)
-
-            if (pollCount % 3 == 0) {
-                val queue = api.getQueue()?.queue.orEmpty()
-                val ids = (listOfNotNull(currentTrack?.id) + queue.mapNotNull { it.id }).distinct()
-                val saved = api.areSaved(ids)
-                onEdt {
-                    queueModel.clear()
-                    queue.forEach { queueModel.addElement(it) }
-                    savedMap.putAll(saved)
-                    currentTrack?.id?.let { currentSaved = savedMap[it] == true }
-                    renderFavorite()
-                }
-            }
-        } catch (e: Exception) {
-        } finally {
-            pollCount++
-        }
+    private fun setSaved(uri: String, isSaved: Boolean) {
+        runInBg({ player.setSaved(uri, isSaved) }) { result -> if (!result.success) notifyError(result.error) }
     }
 
-    private fun applyPlayback(state: PlaybackState?) {
-        val track = state?.item
-        isPlaying = state?.isPlaying == true
-        shuffleOn = state?.shuffleState == true
-        smartShuffleOn = state?.smartShuffle == true
-        currentContextUri = state?.context?.uri
-        authProgressMs = state?.progressMs ?: 0L
-        authWallMs = System.currentTimeMillis()
-        durationMs = track?.durationMs ?: 0L
-        val changed = track?.id != currentTrack?.id
-        currentTrack = track
+    internal fun render(newState: PlayerState) {
+        val isQueueChanged = newState.queue != state.queue
+        state = newState
+        cardLayout.show(cards, if (state.connected) CARD_PLAYER else CARD_SETUP)
 
-        onEdt {
-            playPauseButton.text = if (isPlaying) "⏸" else "▶"
-            shuffleButton.foreground =
-                if (shuffleOn || smartShuffleOn) SPOTIFY_GREEN else UIUtil.getLabelForeground()
-            shuffleButton.toolTipText = when {
-                smartShuffleOn ->
-                    "Ordem aleatória inteligente ativa (a API do Spotify só permite ativá-la no app; clique para desligar)"
-                shuffleOn -> "Modo aleatório: ativado (clique para desativar)"
-                else -> "Modo aleatório: desativado (clique para ativar)"
-            }
-            if (track == null) {
-                titleLabel.text = "Nada tocando"
-                artistLabel.text = " "
-            } else {
-                titleLabel.text = track.name ?: "—"
-                artistLabel.text = track.artistNames().ifBlank { " " }
-            }
-            renderFavorite()
+        val track = currentTrack
+        val title = when {
+            track != null -> track.name ?: "—"
+            state.playback != null -> "Faixa não informada"
+            state.error != null -> "Reprodução indisponível"
+            else -> "Nada tocando"
         }
-        if (changed) loadArt(track?.thumbnailUrl())
+        showText(titleLabel, title)
+        showText(artistLabel, track?.artistNames().orEmpty())
+        albumArt.icon = coverIcon(track, ALBUM_ART)
+        albumArt.isVisible = track != null
+        showError(state.error)
+        tickSmooth()
+        controlsToolbar.updateActionsAsync()
+        favoriteToolbar.updateActionsAsync()
+        if (!isQueueChanged) return
+        queueModel.clear()
+        state.queue.forEach { queueModel.addElement(it) }
+    }
+
+    /** O texto inteiro fica na dica, porque a linha corta com reticências. */
+    private fun showText(label: JBLabel, text: String) {
+        label.text = text
+        label.toolTipText = plainTooltip(text)
+        label.isVisible = text.isNotBlank()
+    }
+
+    private fun showError(error: String?) {
+        statusLine.showText(if (error == SpotifyApiClient.NO_CONNECTION) "Sem conexão. Tentando de novo…" else error)
+        statusLine.isVisible = error != null
     }
 
     private fun tickSmooth() {
-        val dur = durationMs
-        if (dur <= 0) {
-            progressBar.value = 0
-            elapsedLabel.text = "0:00"
-            totalLabel.text = "0:00"
-            return
+        val duration = currentTrack?.durationMs ?: 0L
+        val reported = state.playback?.progressMs ?: 0L
+        val sinceReported = if (isPlaying) System.currentTimeMillis() - state.playbackAtMs else 0L
+        val elapsed = (reported + sinceReported).coerceIn(0, duration)
+        progressBar.value = if (duration > 0) (elapsed * 1000 / duration).toInt() else 0
+        elapsedLabel.text = formatMs(elapsed)
+        totalLabel.text = formatMs(duration)
+    }
+
+    /** Nulo enquanto a capa não chega. Download que falhou só é pedido de novo depois de [COVER_RETRY_MS]. */
+    private fun coverIcon(track: Track?, size: Int): Icon? {
+        val pixels = ceil(JBUI.scale(size) * JBUIScale.sysScale(this)).toInt()
+        val url = track?.imageUrl(pixels) ?: return null
+        val key = "$pixels $url"
+        covers[key]?.let { return it }
+        val now = System.currentTimeMillis()
+        if (now < (coverRetryAtMs[key] ?: 0L)) return null
+        if (coverRetryAtMs.size > MAX_COVERS) {
+            covers.clear()
+            coverRetryAtMs.clear()
         }
-        val shown = if (isPlaying)
-            (authProgressMs + (System.currentTimeMillis() - authWallMs)).coerceAtMost(dur)
-        else authProgressMs
-        progressBar.value = ((shown.toDouble() / dur) * 1000).toInt().coerceIn(0, 1000)
-        elapsedLabel.text = formatMs(shown)
-        totalLabel.text = formatMs(dur)
-    }
-
-    private fun renderFavorite() {
-        val saved = currentTrack?.id?.let { savedMap[it] } ?: currentSaved
-        currentSaved = saved
-        favoriteButton.text = if (saved) "♥" else "♡"
-        favoriteButton.foreground = if (saved) SPOTIFY_GREEN else UIUtil.getLabelForeground()
-    }
-
-    private fun loadArt(url: String?) {
-        if (url == lastArtUrl) return
-        lastArtUrl = url
-        if (url == null) { onEdt { albumArt.icon = null }; return }
-        AppExecutorUtil.getAppExecutorService().execute {
-            val icon = runCatching {
-                val img = ImageIO.read(URI.create(url).toURL())
-                ImageIcon(img.getScaledInstance(56, 56, java.awt.Image.SCALE_SMOOTH))
-            }.getOrNull()
-            onEdt { if (url == lastArtUrl) albumArt.icon = icon }
-        }
-    }
-
-    private fun queueIcon(track: Track): ImageIcon? {
-        val url = track.thumbnailUrl() ?: return null
-        queueArtCache[url]?.let { return it }
-        if (queueArtLoading.add(url)) {
-            AppExecutorUtil.getAppExecutorService().execute {
-                val icon = runCatching {
-                    val img = ImageIO.read(URI.create(url).toURL())
-                    ImageIcon(img.getScaledInstance(QUEUE_ART, QUEUE_ART, java.awt.Image.SCALE_SMOOTH))
-                }.getOrNull()
-                onEdt {
-                    queueArtLoading.remove(url)
-                    if (icon != null) {
-                        if (queueArtCache.size > 200) queueArtCache.clear()
-                        queueArtCache[url] = icon
-                        queueList.repaint()
-                    }
-                }
-            }
+        coverRetryAtMs[key] = now + COVER_RETRY_MS
+        val scaleContext = ScaleContext.create(this)
+        runInBg({ api.downloadImage(url)?.let { ImageUtil.resize(it, size, scaleContext) } }) { image ->
+            if (image == null) return@runInBg
+            covers[key] = JBImageIcon(image)
+            albumArt.icon = coverIcon(currentTrack, ALBUM_ART)
+            queueList.repaint()
         }
         return null
     }
 
-    private fun control(action: () -> ActionResult) {
-        runInBg(action) { r ->
-            if (!r.success) notifyError(r.error)
-            AppExecutorUtil.getAppExecutorService().execute { runCatching { pollOnce() } }
+    private fun control(command: () -> ActionResult) {
+        runInBg(command) { result ->
+            if (!result.success) notifyError(result.error)
+            player.refresh()
         }
     }
 
@@ -384,7 +373,7 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
     }
 
     private fun onEdt(block: () -> Unit) =
-        ApplicationManager.getApplication().invokeLater(block, ModalityState.any())
+        ApplicationManager.getApplication().invokeLater(block, ModalityState.any(), project.disposed)
 
     private fun notifyError(message: String?) {
         NotificationGroupManager.getInstance()
@@ -394,11 +383,73 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
     }
 
     override fun dispose() {
-        poller?.cancel(true)
         smoothTimer.stop()
     }
 
+    private open inner class ControlAction(text: String, icon: Icon, private val command: () -> ActionResult) :
+        DumbAwareAction(text, null, icon) {
+
+        override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+        override fun actionPerformed(event: AnActionEvent) = control(command)
+    }
+
+    private inner class PlayPauseAction :
+        ControlAction("Tocar", AllIcons.Actions.Execute, { if (isPlaying) api.pause() else api.play() }) {
+
+        override fun update(event: AnActionEvent) {
+            event.presentation.text = if (isPlaying) "Pausar" else "Tocar"
+            event.presentation.icon = if (isPlaying) AllIcons.Actions.Pause else AllIcons.Actions.Execute
+        }
+    }
+
+    private inner class ShuffleAction : DumbAwareToggleAction() {
+        override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+        override fun isSelected(event: AnActionEvent): Boolean = isShuffleOn || isSmartShuffleOn
+        override fun setSelected(event: AnActionEvent, isOn: Boolean) = control { api.setShuffle(isOn) }
+
+        override fun update(event: AnActionEvent) {
+            super.update(event)
+            event.presentation.show(
+                text = when {
+                    isSmartShuffleOn -> "Desativar ordem aleatória inteligente"
+                    isShuffleOn -> "Desativar modo aleatório"
+                    else -> "Ativar modo aleatório"
+                },
+                icon = if (isSelected(event)) SHUFFLE_ON_ICON else SHUFFLE_ICON,
+            )
+            event.presentation.description =
+                if (isSmartShuffleOn) "O Spotify só permite ativar a ordem inteligente no aplicativo dele." else null
+        }
+    }
+
+    private inner class FavoriteAction : DumbAwareToggleAction() {
+        override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+        override fun isSelected(event: AnActionEvent): Boolean = state.saved[currentTrack?.libraryUri] == true
+
+        override fun setSelected(event: AnActionEvent, isOn: Boolean) {
+            setSaved(currentTrack?.libraryUri ?: return, isOn)
+        }
+
+        override fun update(event: AnActionEvent) {
+            super.update(event)
+            event.presentation.isEnabled = currentTrack?.libraryUri != null
+            event.presentation.show(
+                text = if (isSelected(event)) REMOVE_FAVORITE else ADD_FAVORITE,
+                icon = if (isSelected(event)) HEART_FILLED_ICON else HEART_ICON,
+            )
+        }
+    }
+
+    private fun Presentation.show(text: String, icon: Icon) {
+        this.text = text
+        this.icon = icon
+    }
+
     private inner class TrackRenderer : DefaultListCellRenderer() {
+        init {
+            disableHtml(this)
+        }
+
         override fun getListCellRendererComponent(
             list: JList<*>?, value: Any?, index: Int, isSelected: Boolean, cellHasFocus: Boolean,
         ): Component {
@@ -406,16 +457,14 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
             val artists = track.artistNames()
             val text = buildString {
                 append(track.name ?: "—")
-                if (artists.isNotEmpty()) { append("  —  "); append(artists) }
+                if (artists.isNotEmpty()) append("  —  ").append(artists)
             }
             super.getListCellRendererComponent(list, text, index, isSelected, cellHasFocus)
-            icon = queueIcon(track)
-            iconTextGap = 8
+            toolTipText = plainTooltip(text)
+            icon = coverIcon(track, QUEUE_ART) ?: EmptyIcon.create(JBUI.scale(QUEUE_ART))
+            iconTextGap = JBUI.scale(8)
             border = JBUI.Borders.empty(3, 6)
-            if (!isSelected && index == hoveredIndex) {
-                isOpaque = true
-                background = HOVER_BG
-            }
+            if (!isSelected && index == hoveredIndex) background = JBUI.CurrentTheme.List.Hover.background(true)
             return this
         }
     }
@@ -423,32 +472,35 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
     companion object {
         private const val CARD_SETUP = "setup"
         private const val CARD_PLAYER = "player"
+        private const val QUEUE_TITLE = "Próximas na fila"
+        private const val ADD_FAVORITE = "Favoritar"
+        private const val REMOVE_FAVORITE = "Remover dos favoritos"
+        private const val ALBUM_ART = 56
         private const val QUEUE_ART = 28
-        private val SPOTIFY_GREEN = java.awt.Color(0x1D, 0xB9, 0x54)
-        private val HOVER_BG = ColorUtil.mix(UIUtil.getListBackground(), UIUtil.getListForeground(), 0.18)
+        private const val MAX_COVERS = 200
+        private const val COVER_RETRY_MS = 30_000L
 
-        private fun glyphButton(glyph: String, tooltip: String, size: Float = 16f): JButton =
-            JButton(glyph).apply {
-                toolTipText = tooltip
-                font = font.deriveFont(Font.PLAIN, size)
-                isFocusable = false
-                margin = JBUI.insets(2, 8)
-                cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
-            }
+        /** O texto secundário da plataforma fica abaixo de 4,5:1 nos temas padrão, claro e escuro. */
+        internal val SECONDARY_TEXT = JBColor(0x5A5D6B, 0xA8ADBD)
 
-        private fun flatButton(glyph: String, tooltip: String, size: Float): JButton =
-            glyphButton(glyph, tooltip, size).apply {
-                isContentAreaFilled = false
-                isBorderPainted = false
-                margin = JBUI.emptyInsets()
-                border = JBUI.Borders.empty(2, 4)
-                preferredSize = Dimension(JBUI.scale(38), JBUI.scale(30))
-            }
+        private val SHUFFLE_ICON = pluginIcon("shuffle")
+        private val SHUFFLE_ON_ICON = pluginIcon("shuffleOn")
+        private val HEART_ICON = pluginIcon("heart")
+        private val HEART_FILLED_ICON = pluginIcon("heartFilled")
+
+        private fun pluginIcon(name: String): Icon = IconLoader.getIcon("/icons/$name.svg", SpotifyPanel::class.java)
+
+        private fun plainTextLabel(): JBLabel = JBLabel().also(::disableHtml)
+
+        /** Nome de faixa vem de fora: sem isto, um nome que comece com <html> seria desenhado como página. */
+        private fun disableHtml(component: JComponent) = component.putClientProperty("html.disable", true)
+
+        private fun plainTooltip(text: String): String = XmlStringUtil.wrapInHtml(XmlStringUtil.escapeString(text))
 
         private fun timeLabel(): JBLabel =
             JBLabel("0:00").apply {
-                foreground = UIUtil.getContextHelpForeground()
-                font = font.deriveFont(11f)
+                foreground = SECONDARY_TEXT
+                font = JBFont.small()
             }
 
         private fun formatMs(ms: Long): String {
