@@ -46,3 +46,18 @@ data class TokenResponse(
     val error: String?,
     @SerializedName("error_description") val errorDescription: String?,
 )
+
+sealed interface SpotifyResult<out T> {
+    data class Loaded<T>(val value: T) : SpotifyResult<T>
+    data object Empty : SpotifyResult<Nothing>
+    data class Failed(val message: String) : SpotifyResult<Nothing>
+}
+
+data class PlayerState(
+    val connected: Boolean = false,
+    val playback: PlaybackState? = null,
+    val playbackAtMs: Long = 0,
+    val queue: List<Track> = emptyList(),
+    val saved: Map<String, Boolean> = emptyMap(),
+    val error: String? = null,
+)
