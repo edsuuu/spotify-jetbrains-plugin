@@ -58,3 +58,38 @@ Cada entrada: opções, escolha e motivo.
 ## 8. Sobrescritas apagadas na fábrica do widget
 
 - `isAvailable`, `disposeWidget` e `canBeEnabledOn` repetiam o padrão de `StatusBarWidgetFactory`, conferido na fonte do ramo 261 e no bytecode da 262.
+
+## 9. Travas do serviço de autenticação
+
+- Opções: (a) uma trava para tudo, como era; (b) uma trava para a memória e outra só para a renovação.
+- Escolha: (b). Conectar, Desconectar e a tela usam só a trava da memória, que nunca é segurada durante a rede.
+- Consequência: a renovação que termina depois de um Desconectar é descartada. O mesmo vale para o login que ainda estava trocando o código.
+
+## 10. Cofre de senhas
+
+- O refresh token é lido uma vez, em segundo plano, quando o serviço nasce, e fica em memória. `isAuthorized()` responde pela memória.
+- Gravar e apagar vão para uma fila de uma thread só, na ordem em que foram pedidos.
+- Troca aceita: se outra IDE aberta trocar o token no mesmo cofre, esta só vê o novo depois de reiniciar.
+
+## 11. Espera depois de falha
+
+- Falha de rede, renovação recusada e 401 que persiste depois de renovar: 5, 10, 20, 40 e 60 s. A primeira falha da série vai para o log como aviso, as seguintes como depuração.
+- A espera segura só o que se repete sozinho. O clique da pessoa tenta na hora, para a rede que voltou não parecer fora do ar por até 60 s.
+- O 429 segura tudo, inclusive o clique, pelo tempo do `Retry-After`.
+- Um 5xx da API conta como falha, mas não aciona a espera: o ciclo continua em 1 s, como era.
+
+## 12. Host do Redirect URI
+
+- Escolha: só IP literal de loopback. `localhost` também é recusado, com mensagem que mostra o endereço padrão.
+- Motivo: resolver nome faria rede na thread de tela e poderia levar a porta para fora da máquina.
+
+## 13. Painel e widget já no serviço único
+
+- O plano deixava a troca para a etapa 3. Foi feita na 2 porque o retorno das leituras mudou, e adaptar os dois pollers antigos daria mais código do que apagá-los.
+- O painel assina quando aparece e larga a assinatura quando some. O visual não mudou; a linha de estado da falha fica para a etapa 3.
+- A fila só é refeita na lista quando muda (T1) e o mapa de favoritos é trocado a cada consulta (T9).
+
+## 14. O que foi testado nesta etapa
+
+- `SpotifyNetworkTest` usa um servidor HTTP local, um cofre falso e um navegador falso.
+- Não testado: login real com conta Spotify, reprodução e fila de verdade.
