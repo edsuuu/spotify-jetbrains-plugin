@@ -9,7 +9,10 @@ Funciona em **qualquer IDE JetBrains** baseada na plataforma IntelliJ (IntelliJ 
 WebStorm, PyCharm, GoLand, RubyMine, CLion, Rider…), pois depende apenas de
 `com.intellij.modules.platform`.
 
-![Spotify Player na IDE — configurações e player com fila](docs/screenshot.png)
+<p>
+  <img src="docs/painel-claro.png" width="49%" alt="Painel do Spotify Player no tema claro, com a faixa atual, os controles e a fila">
+  <img src="docs/painel-escuro.png" width="49%" alt="O mesmo painel no tema escuro">
+</p>
 
 ## Recursos
 
