@@ -1,7 +1,7 @@
 package com.edsuuu.spotify.ui
 
-import com.edsuuu.spotify.api.SpotifyApiClient
-import com.edsuuu.spotify.api.SpotifyAuthService
+import com.edsuuu.spotify.api.PlayerState
+import com.edsuuu.spotify.api.SpotifyPlayerService
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.project.Project
@@ -10,11 +10,8 @@ import com.intellij.openapi.wm.StatusBarWidget
 import com.intellij.openapi.wm.StatusBarWidgetFactory
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.util.Consumer
-import com.intellij.util.concurrency.AppExecutorUtil
 import java.awt.Component
 import java.awt.event.MouseEvent
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.TimeUnit
 
 class SpotifyStatusBarWidgetFactory : StatusBarWidgetFactory {
     override fun getId(): String = WIDGET_ID
@@ -29,11 +26,6 @@ class SpotifyStatusBarWidgetFactory : StatusBarWidgetFactory {
 class SpotifyStatusBarWidget(private val project: Project) :
     StatusBarWidget, StatusBarWidget.TextPresentation {
 
-    private val auth = SpotifyAuthService.getInstance()
-    private val api = SpotifyApiClient(auth)
-    private var statusBar: StatusBar? = null
-    private var poller: ScheduledFuture<*>? = null
-
     @Volatile private var fullText = ""
 
     override fun ID(): String = SpotifyStatusBarWidgetFactory.WIDGET_ID
@@ -41,21 +33,16 @@ class SpotifyStatusBarWidget(private val project: Project) :
     override fun getPresentation(): StatusBarWidget.WidgetPresentation = this
 
     override fun install(statusBar: StatusBar) {
-        this.statusBar = statusBar
-        poller = AppExecutorUtil.getAppScheduledExecutorService().scheduleWithFixedDelay({
-            val updated = runCatching { computeText() }.getOrDefault("")
-            if (updated != fullText) {
-                fullText = updated
-                statusBar.updateWidget(ID())
-            }
-        }, 2, 5, TimeUnit.SECONDS)
+        SpotifyPlayerService.getInstance().subscribe(this, isPanel = false) { state ->
+            fullText = textFor(state)
+            statusBar.updateWidget(ID())
+        }
     }
 
-    private fun computeText(): String {
-        if (!auth.isConfigured() || !auth.isAuthorized()) return ""
-        val state = api.getPlaybackState() ?: return ""
-        val track = state.item ?: return ""
-        val glyph = if (state.isPlaying == true) "▶" else "⏸"
+    private fun textFor(state: PlayerState): String {
+        val playback = state.playback ?: return ""
+        val track = playback.item ?: return ""
+        val glyph = if (playback.isPlaying == true) "▶" else "⏸"
         val artists = track.artistNames()
         return buildString {
             append(glyph).append(' ').append(track.name ?: "—")
@@ -80,11 +67,7 @@ class SpotifyStatusBarWidget(private val project: Project) :
         }, ModalityState.any())
     }
 
-    override fun dispose() {
-        poller?.cancel(true)
-        poller = null
-        statusBar = null
-    }
+    override fun dispose() = Unit
 
     companion object {
         private const val MAX_LEN = 30

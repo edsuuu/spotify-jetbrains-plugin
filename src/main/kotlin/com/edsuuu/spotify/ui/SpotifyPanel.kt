@@ -1,9 +1,9 @@
 package com.edsuuu.spotify.ui
 
 import com.edsuuu.spotify.api.ActionResult
-import com.edsuuu.spotify.api.PlaybackState
+import com.edsuuu.spotify.api.PlayerState
 import com.edsuuu.spotify.api.SpotifyApiClient
-import com.edsuuu.spotify.api.SpotifyAuthService
+import com.edsuuu.spotify.api.SpotifyPlayerService
 import com.edsuuu.spotify.api.Track
 import com.edsuuu.spotify.settings.SpotifyConfigurable
 import com.intellij.notification.NotificationGroupManager
@@ -13,6 +13,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBLabel
@@ -27,11 +28,10 @@ import java.awt.Cursor
 import java.awt.Dimension
 import java.awt.FlowLayout
 import java.awt.Font
+import java.awt.event.HierarchyEvent
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.net.URI
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
 import javax.swing.BorderFactory
 import javax.swing.Box
@@ -52,8 +52,8 @@ import javax.swing.SwingConstants
 
 class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Disposable {
 
-    private val auth = SpotifyAuthService.getInstance()
-    private val api = SpotifyApiClient(auth)
+    private val api = SpotifyApiClient.getInstance()
+    private val player = SpotifyPlayerService.getInstance()
 
     private val albumArt = JLabel().apply {
         preferredSize = Dimension(56, 56)
@@ -81,13 +81,12 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
 
     private val cardLayout = CardLayout()
     private val cards = JPanel(cardLayout)
-    private var poller: ScheduledFuture<*>? = null
+    private var subscription: Disposable? = null
     private val smoothTimer = javax.swing.Timer(250) { tickSmooth() }
-    private var pollCount = 0
 
-    @Volatile private var currentTrack: Track? = null
-    @Volatile private var currentSaved: Boolean = false
-    private val savedMap = HashMap<String, Boolean>()
+    private var currentTrack: Track? = null
+    private var queue: List<Track> = emptyList()
+    private var savedMap: Map<String, Boolean> = emptyMap()
     private var lastArtUrl: String? = null
     private val queueArtCache = HashMap<String, ImageIcon>()
     private val queueArtLoading = HashSet<String>()
@@ -95,7 +94,6 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
 
     @Volatile private var isPlaying = false
     @Volatile private var shuffleOn = false
-    @Volatile private var smartShuffleOn = false
     @Volatile private var currentContextUri: String? = null
     @Volatile private var authProgressMs = 0L
     @Volatile private var authWallMs = 0L
@@ -109,8 +107,19 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
 
         wireActions()
         smoothTimer.start()
-        poller = AppExecutorUtil.getAppScheduledExecutorService()
-            .scheduleWithFixedDelay(::pollOnce, 300, 1000, TimeUnit.MILLISECONDS)
+        addHierarchyListener { event ->
+            if (event.changeFlags and HierarchyEvent.SHOWING_CHANGED.toLong() != 0L) followPlayer(isShowing)
+        }
+    }
+
+    private fun followPlayer(isVisible: Boolean) {
+        subscription?.let { Disposer.dispose(it) }
+        subscription = null
+        if (!isVisible) return
+        val visiblePeriod = Disposer.newDisposable("Spotify panel visible")
+        if (!Disposer.tryRegister(this, visiblePeriod)) return
+        subscription = visiblePeriod
+        player.subscribe(visiblePeriod, isPanel = true) { state -> onEdt { render(state) } }
     }
 
     private fun buildSetupCard(): JComponent {
@@ -192,14 +201,7 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
         shuffleButton.addActionListener { control { api.setShuffle(!shuffleOn) } }
         favoriteButton.addActionListener {
             val id = currentTrack?.id ?: return@addActionListener
-            val want = !currentSaved
-            runInBg({ api.setSaved(id, want) }) { r ->
-                if (r.success) {
-                    currentSaved = want
-                    savedMap[id] = want
-                    renderFavorite()
-                } else notifyError(r.error)
-            }
+            toggleSaved(id)
         }
         queueList.cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
         queueList.addMouseListener(object : MouseAdapter() {
@@ -242,73 +244,53 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
         val menu = JPopupMenu()
         val item = menu.add(if (saved) "Remover dos favoritos" else "Favoritar")
         item.addActionListener {
-            runInBg({ api.setSaved(id, !saved) }) { r ->
-                if (r.success) { savedMap[id] = !saved } else notifyError(r.error)
-            }
+            toggleSaved(id)
         }
         menu.show(queueList, e.x, e.y)
     }
 
-    @Synchronized
-    private fun pollOnce() {
-        val ready = auth.isConfigured() && auth.isAuthorized()
-        onEdt { cardLayout.show(cards, if (ready) CARD_PLAYER else CARD_SETUP) }
-        if (!ready) return
-
-        try {
-            val state = api.getPlaybackState()
-            applyPlayback(state)
-
-            if (pollCount % 3 == 0) {
-                val queue = api.getQueue()?.queue.orEmpty()
-                val ids = (listOfNotNull(currentTrack?.id) + queue.mapNotNull { it.id }).distinct()
-                val saved = api.areSaved(ids)
-                onEdt {
-                    queueModel.clear()
-                    queue.forEach { queueModel.addElement(it) }
-                    savedMap.putAll(saved)
-                    currentTrack?.id?.let { currentSaved = savedMap[it] == true }
-                    renderFavorite()
-                }
-            }
-        } catch (e: Exception) {
-        } finally {
-            pollCount++
-        }
+    private fun toggleSaved(trackId: String) {
+        val want = savedMap[trackId] != true
+        runInBg({ player.setSaved(trackId, want) }) { r -> if (!r.success) notifyError(r.error) }
     }
 
-    private fun applyPlayback(state: PlaybackState?) {
-        val track = state?.item
-        isPlaying = state?.isPlaying == true
-        shuffleOn = state?.shuffleState == true
-        smartShuffleOn = state?.smartShuffle == true
-        currentContextUri = state?.context?.uri
-        authProgressMs = state?.progressMs ?: 0L
-        authWallMs = System.currentTimeMillis()
+    private fun render(state: PlayerState) {
+        cardLayout.show(cards, if (state.connected) CARD_PLAYER else CARD_SETUP)
+
+        val playback = state.playback
+        val track = playback?.item
+        val smartShuffleOn = playback?.smartShuffle == true
+        isPlaying = playback?.isPlaying == true
+        shuffleOn = playback?.shuffleState == true
+        currentContextUri = playback?.context?.uri
+        authProgressMs = playback?.progressMs ?: 0L
+        authWallMs = state.playbackAtMs
         durationMs = track?.durationMs ?: 0L
-        val changed = track?.id != currentTrack?.id
+        savedMap = state.saved
         currentTrack = track
 
-        onEdt {
-            playPauseButton.text = if (isPlaying) "⏸" else "▶"
-            shuffleButton.foreground =
-                if (shuffleOn || smartShuffleOn) SPOTIFY_GREEN else UIUtil.getLabelForeground()
-            shuffleButton.toolTipText = when {
-                smartShuffleOn ->
-                    "Ordem aleatória inteligente ativa (a API do Spotify só permite ativá-la no app; clique para desligar)"
-                shuffleOn -> "Modo aleatório: ativado (clique para desativar)"
-                else -> "Modo aleatório: desativado (clique para ativar)"
-            }
-            if (track == null) {
-                titleLabel.text = "Nada tocando"
-                artistLabel.text = " "
-            } else {
-                titleLabel.text = track.name ?: "—"
-                artistLabel.text = track.artistNames().ifBlank { " " }
-            }
-            renderFavorite()
+        playPauseButton.text = if (isPlaying) "⏸" else "▶"
+        shuffleButton.foreground =
+            if (shuffleOn || smartShuffleOn) SPOTIFY_GREEN else UIUtil.getLabelForeground()
+        shuffleButton.toolTipText = when {
+            smartShuffleOn ->
+                "Ordem aleatória inteligente ativa (a API do Spotify só permite ativá-la no app; clique para desligar)"
+            shuffleOn -> "Modo aleatório: ativado (clique para desativar)"
+            else -> "Modo aleatório: desativado (clique para ativar)"
         }
-        if (changed) loadArt(track?.thumbnailUrl())
+        if (track == null) {
+            titleLabel.text = state.error ?: "Nada tocando"
+            artistLabel.text = " "
+        } else {
+            titleLabel.text = track.name ?: "—"
+            artistLabel.text = track.artistNames().ifBlank { " " }
+        }
+        renderFavorite()
+        loadArt(track?.thumbnailUrl())
+        if (queue == state.queue) return
+        queue = state.queue
+        queueModel.clear()
+        queue.forEach { queueModel.addElement(it) }
     }
 
     private fun tickSmooth() {
@@ -328,8 +310,7 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
     }
 
     private fun renderFavorite() {
-        val saved = currentTrack?.id?.let { savedMap[it] } ?: currentSaved
-        currentSaved = saved
+        val saved = savedMap[currentTrack?.id] == true
         favoriteButton.text = if (saved) "♥" else "♡"
         favoriteButton.foreground = if (saved) SPOTIFY_GREEN else UIUtil.getLabelForeground()
     }
@@ -372,7 +353,7 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
     private fun control(action: () -> ActionResult) {
         runInBg(action) { r ->
             if (!r.success) notifyError(r.error)
-            AppExecutorUtil.getAppExecutorService().execute { runCatching { pollOnce() } }
+            player.refresh()
         }
     }
 
@@ -394,7 +375,6 @@ class SpotifyPanel(private val project: Project) : JPanel(BorderLayout()), Dispo
     }
 
     override fun dispose() {
-        poller?.cancel(true)
         smoothTimer.stop()
     }
 

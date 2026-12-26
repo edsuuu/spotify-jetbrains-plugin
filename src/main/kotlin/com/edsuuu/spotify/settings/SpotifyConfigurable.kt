@@ -128,7 +128,14 @@ class SpotifyConfigurable : Configurable {
 
     override fun apply() {
         val s = SpotifySettings.getInstance()
-        s.clientId = clientIdText()
+        val clientId = clientIdText()
+        if (clientId != s.clientId) {
+            // O acesso salvo só vale para o app que o emitiu.
+            SpotifyAuthService.getInstance().logout()
+            statusLabel.text = ""
+            refreshStatus()
+        }
+        s.clientId = clientId
         s.redirectUri = redirectField.text
     }
 
@@ -139,5 +146,8 @@ class SpotifyConfigurable : Configurable {
         revealButton.toolTipText = "Mostrar o Client ID"
         redirectField.text = s.redirectUri
         refreshStatus()
+        SpotifyAuthService.getInstance().onVaultRead {
+            ApplicationManager.getApplication().invokeLater(::refreshStatus, ModalityState.any())
+        }
     }
 }
