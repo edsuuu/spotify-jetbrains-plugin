@@ -76,10 +76,15 @@ class SpotifyPanelTest : BasePlatformTestCase() {
         }
     }
 
-    fun `test active icons have enough contrast in both themes`() {
+    fun `test icons have enough contrast in both themes`() {
         for (name in listOf("shuffle", "shuffleOn", "heart", "heartFilled")) {
             assertContrast("$name.svg", iconColor("$name.svg"), 3.0, "#FFFFFF", "#F7F8FA")
             assertContrast("${name}_dark.svg", iconColor("${name}_dark.svg"), 3.0, "#2B2D30", "#1E1F22")
+        }
+        // Ligado, o botão da plataforma ganha um fundo próprio.
+        for (name in listOf("shuffleOn", "heartFilled")) {
+            assertContrast("$name.svg", iconColor("$name.svg"), 3.0, "#DBDCDE")
+            assertContrast("${name}_dark.svg", iconColor("${name}_dark.svg"), 3.0, "#4B4C4F")
         }
     }
 
@@ -229,14 +234,12 @@ class SpotifyPanelTest : BasePlatformTestCase() {
         UIUtil.findComponentsOfType(panel, ActionButton::class.java).forEach { it.update() }
     }
 
-    /** Pinta com o dobro de pixels, como em tela de alta densidade. */
     private fun save(name: String, component: JComponent, size: Dimension) {
         component.size = size
         component.invalidateTree()
         repeat(3) { layoutTree(component) }
-        val image = BufferedImage(size.width * 2, size.height * 2, BufferedImage.TYPE_INT_RGB)
+        val image = BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_RGB)
         val graphics = image.createGraphics()
-        graphics.scale(2.0, 2.0)
         component.paint(graphics)
         graphics.dispose()
         SCREENS.mkdirs()
