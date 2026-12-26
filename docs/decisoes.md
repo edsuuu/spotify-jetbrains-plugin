@@ -35,3 +35,25 @@ Cada entrada: opções, escolha e motivo.
 
 - Escolha: apagar a linha e usar `JAVA_HOME` no comando local.
 - Motivo: o caminho só existe em uma máquina e quebra o CI.
+
+## 7. Plugin Verifier no CI
+
+- Execução de base (Actions 51868120158, sem a correção, código da 1.0.1): em 2026.1.5.3, 2026.2.7 e 2026.3.2 o veredito foi `Compatible. 6 usages of deprecated API. 6 usages of experimental API`, igual ao do Marketplace. A lista é a mesma nas três e nenhum uso ficou fora do previsto:
+
+| Classe do plugin | Método da plataforma | Marcação | Usos |
+|---|---|---|---|
+| `SpotifyToolWindowFactory` | `ToolWindowFactory.isApplicable(Project)` | depreciado | sobrescrito e chamado |
+| `SpotifyToolWindowFactory` | `ToolWindowFactory.isDoNotActivateOnStart()` | depreciado | sobrescrito e chamado |
+| `SpotifyStatusBarWidget` | `StatusBarWidget.getPresentation(PlatformType)` | depreciado | sobrescrito e chamado |
+| `SpotifyToolWindowFactory` | `ToolWindowFactory.manage(...)` | experimental | sobrescrito e chamado |
+| `SpotifyToolWindowFactory` | `ToolWindowFactory.getAnchor()` | experimental | sobrescrito e chamado |
+| `SpotifyToolWindowFactory` | `ToolWindowFactory.getIcon()` | experimental | sobrescrito e chamado |
+
+- Sintaxe escolhida (IntelliJ Platform Gradle Plugin 2.18.1): `intellijIdea(versão)` nas dependências; `pluginVerification { ides { create(IntelliJPlatformType.IntellijIdea, versão) } }`; `failureLevel = listOf(FailureLevel...)`. As versões vêm de `-PplatformVersion` e `-PverifyIde`.
+- `failureLevel` derruba o CI em: problema de compatibilidade, uso depreciado, marcado para remoção, experimental, interno, só para sobrescrita, não extensível e plugin inválido. Ficam de fora os avisos de estrutura e `NOT_DYNAMIC`, que não fazem parte do pedido.
+- A matriz tem cinco IDEs: a última correção de cada linha e também 2026.1.5 e 2026.2.2, onde o Marketplace contou sete usos depreciados.
+- O cache do Gradle no CI não guarda a IDE baixada: são vários GB por versão.
+
+## 8. Sobrescritas apagadas na fábrica do widget
+
+- `isAvailable`, `disposeWidget` e `canBeEnabledOn` repetiam o padrão de `StatusBarWidgetFactory`, conferido na fonte do ramo 261 e no bytecode da 262.
