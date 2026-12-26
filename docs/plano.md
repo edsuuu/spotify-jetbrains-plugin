@@ -223,19 +223,74 @@ Arquivos: `README.md`, `docs/decisoes.md`, `docs/plano.md` (pendências), ajuste
 
 Pronto quando: a última execução está verde; o resumo cita o id da execução e os números de cada relatório; o que não foi testado está escrito como não testado.
 
+## Revisão final
+
+Cada defeito das tabelas acima, conferido no código da branch. "Teste" é o nome do teste em `src/test/kotlin`; "CI" é o workflow `verificar.yml`; "leitura" quer dizer corrigido no código, sem teste automático.
+
+| # | Situação | Prova |
+|---|---|---|
+| B1 | Corrigido | CI compila sem a linha; build local com `JAVA_HOME` no JDK 21 |
+| B2 | Corrigido | CI compila contra a 2026.1; build local contra o PhpStorm 2026.2 |
+| B3 | Corrigido | CI, trabalhos `verify` |
+| B4 | Corrigido | versão só no `build.gradle.kts`; `plugin.xml` lido de dentro do ZIP do CI |
+| B5 | Corrigido | leitura do README |
+| B6 | Corrigido | leitura; CI compila sem as sobrescritas |
+| A1 | Corrigido | `logout does not wait for a renewal and wins over it` |
+| A2 | Corrigido | `vault is read once and never on the ui thread` |
+| A3 | Corrigido | `network failure waits before the next read…`, `backoff grows from 5 to 60 seconds`; o nível do log é leitura |
+| A4 | Corrigido | `changing the client id disconnects` |
+| A5 | Corrigido | `redirect host outside loopback is refused` |
+| A6 | Corrigido | `callback page escapes the error from the url` |
+| A7 | Corrigido | `connect can be clicked again and nothing changes after the settings close` |
+| A8 | Corrigido | `dispose closes the callback server` |
+| A9 | Corrigido | `401 renews the access token once`, `401 that persists does not loop` |
+| R1 | Corrigido | `two subscribers share one request per cycle`, `widget alone does not ask for the queue`; o painel largar a assinatura ao sumir é leitura |
+| R2 | Corrigido | `429 holds every call until Retry-After`; cliente único em `platform creates the services and the panel` |
+| R3 | Corrigido | `connection error keeps the last good state`, `nothing playing only when spotify says so` |
+| R4 | Corrigido | mensagens conferidas nos testes do 429, do `invalid_grant` e da falha de rede |
+| R5 | Corrigido | leitura de `RetryBackoff`: só a primeira falha da série é aviso |
+| R6 | Corrigido | `a body that never ends does not hold the thread`, `cover that failed is not asked again on every cycle` |
+| R7 | Corrigido | leitura: o ciclo registra a exceção e segue |
+| T1 | Corrigido | `queue is rebuilt only when it changes` |
+| T2 | Corrigido | leitura: todo `invokeLater` do painel e do widget usa `project.disposed` |
+| T3 | Corrigido | leitura: a cor é pedida à plataforma a cada pintura |
+| T4 | Corrigido | `icons have enough contrast in both themes` |
+| T5 | Corrigido | pinturas do painel no CI. O texto da barra de estado ainda usa caracteres, como previa o plano |
+| T6 | Corrigido | `buttons have a name and can be reached by keyboard` |
+| T7 | Corrigido | `parsesQueueJson` (escolha da imagem) e pinturas em 1x; alta densidade não testada |
+| T8 | Corrigido | pinturas do painel no CI |
+| T9 | Corrigido | leitura: o mapa é trocado a cada consulta |
+| T10 | Corrigido | leitura: `BrowserLink`; o clique não foi testado |
+| T11 | Corrigido | `empty redirect uri goes back to the default and leaves nothing to apply` |
+| T12 | Corrigido | leitura |
+| T13 | Corrigido | fotos no CI em três navegadores, de 320 a 1920 px, nos dois temas |
+
+Corrigidos nesta revisão, fora das tabelas:
+
+- Favorito nas rotas `/me/library` do Spotify. Teste: `favorites use the library routes with uris`.
+- "Fila vazia" na cor secundária do plugin, acima de 4,5:1.
+- Build contra IDE instalada com Kotlin mais novo que o do projeto.
+- Descrição do Marketplace e README: exigem Spotify Premium.
+
 ## Não testável pelo time
 
-- Login real, reprodução e fila com conta Spotify Premium.
-- Aparência dentro da IDE real nos temas claro e escuro. `docs/envio.md` leva uma lista de conferência de dois minutos para o dono.
+- Login real, reprodução, fila e favorito com conta Spotify Premium, inclusive as rotas `/me/library` com um Client ID antigo.
+- Dentro da IDE real: aparência e troca dos temas claro e escuro, foco por Tab, tela de alta densidade, painel ao aparecer e sumir. `docs/envio.md` leva uma lista de conferência de dois minutos para o dono.
 - Capturas de tela da página do Marketplace: precisam da conta do dono.
 
-## Pendências (fora do pedido, não mexer)
+## Pendências
 
+Fora do pedido ou decisão do dono:
+
+- O ícone da janela lateral (`icons/spotify.svg`) imita o logotipo do Spotify e o nome do plugin usa a marca. As regras do Marketplace proíbem marca de terceiro sem autorização.
+- `docs/screenshot.png`, no README, mostra a tela antiga e o nome de outro projeto. Trocar quando o dono fizer as capturas novas.
 - Interface só em português para um público internacional. Traduzir pede um arquivo de mensagens.
-- `docs/screenshot.png` mostra o nome de outro projeto e arquivos dele na IDE, e só o tema escuro. Trocar quando o dono fizer as capturas novas.
-- O login copia a URL para a área de transferência sem perguntar (`SpotifyAuthService.kt:126`). Comportamento existente e avisado na tela.
+- O login copia a URL para a área de transferência sem perguntar. Comportamento existente e avisado na tela.
 - Episódio de podcast aparece sem artista e sem capa (`Models.kt`).
 - Nome do ZIP e da pasta do plugin é `edsuuu` (`settings.gradle.kts`).
-- Favorito: o Spotify trocou `/me/tracks` (salvar e remover) e `/me/tracks/contains` por `/me/library` e `/me/library/contains`. Conferido na documentação na etapa 4; o plugin ainda usa as antigas. Alcance em `docs/envio.md`.
+- Erro 5xx da API não aciona a espera crescente: o ciclo continua em 1 s, como era.
+- Se as configurações forem fechadas durante o login e o tempo se esgotar, não há aviso.
+- Favoritar uma faixa da fila só pelo mouse; a faixa atual tem botão com teclado.
+- O sétimo uso depreciado que o Marketplace contou em 2026.1.5 e 2026.2.2 não foi identificado pelo nome; com a correção o Verifier dá zero nas duas.
 - Ações registradas no `plugin.xml` para atalho de teclado. Não pedido.
 - Assinatura do plugin não configurada.

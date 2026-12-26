@@ -24,14 +24,14 @@ Faça antes de enviar: nenhum teste automático usa uma conta Spotify de verdade
 - [ ] **Tocar:** com música em algum aparelho, a faixa, a capa e a barra de progresso aparecem no painel.
 - [ ] **Pausar:** o botão pausa e volta a tocar.
 - [ ] **Fila:** a lista aparece; clicar numa faixa toca ela.
-- [ ] **Favorito:** o coração salva e remove a faixa. Confira também no aplicativo do Spotify, de preferência com um Client ID criado depois de 11/02/2026 (veja o aviso abaixo).
+- [ ] **Favorito:** o coração salva e remove a faixa. Confira também no aplicativo do Spotify (veja a nota abaixo).
 - [ ] **Barra de estado:** a faixa atual aparece e o clique abre o painel.
 - [ ] **Tema claro:** textos, ícones e coração legíveis.
 - [ ] **Tema escuro:** trocar o tema com o painel aberto e conferir de novo.
 
 Se algo falhar, não envie: a versão enviada não pode ser editada depois, só substituída por outra de número maior.
 
-> **Aviso sobre o favorito.** O Spotify [retirou](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide) as rotas `/me/tracks` de salvar, remover e consultar, trocadas por `/me/library`. O plugin ainda usa as antigas. A [mudança](https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security) vale para Client ID criado a partir de 11/02/2026; para os anteriores foi adiada, sem data. Com um Client ID antigo o favorito pode funcionar e mesmo assim falhar para quem instalar agora.
+> **Sobre o favorito.** O Spotify [trocou](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide) as rotas `/me/tracks` de salvar, remover e consultar por `/me/library`. A 1.0.2 já usa as novas, com teste contra servidor local, mas ninguém testou com conta real. Um Client ID criado antes de 11/02/2026 também deve funcionar, porque a documentação não restringe as rotas novas; confira se o seu for antigo.
 
 ## 3. Enviar
 

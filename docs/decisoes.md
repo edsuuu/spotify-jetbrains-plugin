@@ -103,7 +103,7 @@ Cada entrada: opções, escolha e motivo.
 ## 16. Texto secundário
 
 - O cinza de ajuda da plataforma fica abaixo de 4,5:1 nos dois temas padrão. Artista e tempos usam `#5A5D6B` no claro e `#A8ADBD` no escuro, com teste. As instruções das configurações passam a usar a cor normal de texto.
-- "Fila vazia" e botão desligado continuam com a cor da plataforma.
+- "Fila vazia" usa a mesma cor desde a etapa 5. Botão desligado continua com a cor da plataforma.
 
 ## 17. Teclado e nomes de fora
 
@@ -143,5 +143,22 @@ Cada entrada: opções, escolha e motivo.
 - Ícone do plugin: triângulo de tocar e linhas de código, em roxo. Sem o verde e sem os arcos do Spotify, para não parecer a marca.
 - Capturas em 1280 x 800. A JetBrains cita dois tamanhos, este e o mínimo de 1200 x 760; o maior atende aos dois.
 - O Getting Started cita os botões em português com a tradução ao lado, porque a tela é em português.
-- O Getting Started pede Spotify Premium para tudo: desde 2026 o Spotify exige Premium para usar app em Development Mode, que é o caso de cada pessoa que instala. A descrição não foi mudada nesta etapa.
-- Achado, sem correção nesta etapa: as rotas `/me/tracks` usadas pelo favorito foram trocadas por `/me/library` no Spotify. Fontes e alcance em `docs/envio.md`. Não testado com conta real.
+- O Getting Started pede Spotify Premium para tudo: desde 2026 o Spotify exige Premium para usar app em Development Mode, que é o caso de cada pessoa que instala.
+
+## 24. Favorito nas rotas `/me/library`
+
+- Opções: (a) manter `/me/tracks`; (b) trocar pelas rotas novas; (c) tentar a nova e cair na antiga.
+- Escolha: (b). O Spotify [retirou](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide) as antigas, e quem cria o Client ID hoje não tem acesso a elas.
+- [Salvar](https://developer.spotify.com/documentation/web-api/reference/save-library-items), [remover](https://developer.spotify.com/documentation/web-api/reference/remove-library-items) e [consultar](https://developer.spotify.com/documentation/web-api/reference/check-library-contains) recebem `uris` na URL, até 40. Os escopos do plugin não mudam: `user-library-modify` cobre faixa e episódio. A página da consulta lista também escopos de seguidores e de playlist, sem dizer a que tipo cada um se aplica; o plugin só consulta faixa e episódio.
+- O mapa de favoritos passou de id para uri. Arquivo local continua sem favorito.
+- Não testado com conta real, nem com Client ID anterior a 11/02/2026.
+
+## 25. Descrição do Marketplace
+
+- Era "Requires a Spotify account"; virou "Requires Spotify Premium and your own Spotify app". O [Spotify exige Premium](https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security) para todo app em Development Mode, então a frase antiga levava a pessoa a instalar algo que não funcionaria.
+
+## 26. Build contra IDE instalada
+
+- O PhpStorm 2026.2 traz metadados de um Kotlin mais novo que o 2.2.20 do projeto, e o comando padrão do README falhava.
+- Opções: (a) subir o Kotlin; (b) `-Xskip-metadata-version-check` só quando a IDE é a instalada.
+- Escolha: (b). O ZIP de envio sai da IDE baixada, que não recebe a opção, e o compilador já provado no Verifier não muda.

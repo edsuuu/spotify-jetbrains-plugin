@@ -25,13 +25,28 @@ WebStorm, PyCharm, GoLand, RubyMine, CLion, Rider…), pois depende apenas de
 
 - Uma IDE JetBrains **2026.1+** (build 261+)
 - **JDK 21** (para compilar)
-- Conta Spotify — controles de reprodução e fila exigem **Spotify Premium** (limitação da API)
+- Conta **Spotify Premium** — o Spotify exige Premium para usar o app que você cria no painel dele,
+  para os controles de reprodução e para a fila
 
 ## Build
 
-O projeto compila contra uma IDE JetBrains já instalada na sua máquina (evita baixar ~1 GB de SDK).
-Por padrão ele procura `~/Applications/PhpStorm.app`. Para apontar para outra IDE, use a
-propriedade `localIdePath`:
+### Pelo GitHub Actions
+
+É daqui que sai o ZIP de envio ao Marketplace. O workflow
+[Verificar](.github/workflows/verificar.yml) compila contra o IntelliJ IDEA 2026.1, roda os testes,
+passa o Plugin Verifier em cinco IDEs e guarda o ZIP no artefato `plugin`. O caminho do download ao
+envio está em [`docs/envio.md`](docs/envio.md).
+
+### Na sua máquina
+
+O Gradle precisa rodar no JDK 21. Se o JDK padrão for outro, aponte o `JAVA_HOME`:
+
+```bash
+export JAVA_HOME=/caminho/do/jdk-21
+```
+
+O projeto compila contra uma IDE JetBrains já instalada (evita baixar a IDE inteira). Por padrão ele
+procura `~/Applications/PhpStorm.app`. Para apontar para outra IDE, use a propriedade `localIdePath`:
 
 ```bash
 # usando o padrão (~/Applications/PhpStorm.app)
@@ -39,12 +54,15 @@ propriedade `localIdePath`:
 
 # apontando para outra IDE instalada
 ./gradlew buildPlugin -PlocalIdePath="/Applications/IntelliJ IDEA.app"
+
+# baixando a IDE, como o CI faz (vários GB)
+./gradlew buildPlugin -PplatformVersion=2026.1
 ```
 
 O artefato instalável é gerado em:
 
 ```
-build/distributions/edsuuu-1.0.0.zip
+build/distributions/edsuuu-1.0.2.zip
 ```
 
 Outros comandos úteis:
@@ -58,7 +76,7 @@ Para o `runIde` abrir um projeto específico, passe `-PrunProjectPath=/caminho/d
 
 ## Instalação manual
 
-1. Gere (ou baixe) o arquivo `edsuuu-1.0.0.zip`.
+1. Gere (ou baixe) o arquivo `edsuuu-1.0.2.zip`.
 2. Na IDE: **Settings/Preferences → Plugins → ⚙ (engrenagem) → Install Plugin from Disk…**
 3. Selecione o `.zip` e confirme.
 4. Reinicie a IDE quando solicitado.
@@ -67,7 +85,7 @@ Alternativa por linha de comando (com a IDE fechada), descompactando na pasta de
 
 ```bash
 # exemplo para PhpStorm 2026.1 no macOS
-unzip -o build/distributions/edsuuu-1.0.0.zip \
+unzip -o build/distributions/edsuuu-1.0.2.zip \
   -d "$HOME/Library/Application Support/JetBrains/PhpStorm2026.1/plugins"
 ```
 
@@ -100,7 +118,10 @@ secreto e fica nas configurações (o campo é mascarado, com um olho para revel
 
 - **OAuth PKCE** com um servidor de callback local temporário na porta do Redirect URI.
 - O access token fica só em memória e é renovado automaticamente pelo refresh token.
-- A tool window faz *polling* da Web API do Spotify a cada 1s (estado) e a cada ~3s (fila).
+- Uma única consulta à Web API do Spotify serve a todos os projetos abertos: a cada 1 s com a janela
+  Spotify visível (fila e favoritos a cada três ciclos), a cada 5 s só com a barra de status, e parada
+  quando nenhum dos dois está em uso.
+- Sem rede, a espera entre tentativas cresce de 5 s a 60 s e a última faixa continua na tela.
 - As URLs da API ficam em [`spotify.properties`](src/main/resources/spotify.properties).
 
 ## Escopos usados
@@ -110,8 +131,9 @@ secreto e fica nas configurações (o campo é mascarado, com um olho para revel
 
 ## Limitações conhecidas
 
-- Play/pause/próxima/anterior e a fila exigem **Spotify Premium** e um dispositivo ativo.
+- Tocar, pausar, trocar de faixa e ver a fila exigem um dispositivo ativo no Spotify.
 - A porta de callback vem do Redirect URI (padrão `8888`). Se estiver ocupada, o login falha com aviso.
+- O Redirect URI precisa usar um IP de loopback, como `127.0.0.1`; `localhost` é recusado.
 - A Web API do Spotify não permite **ativar** a ordem aleatória inteligente de fora do app oficial;
   o plugin apenas a detecta e liga/desliga o aleatório comum.
 
