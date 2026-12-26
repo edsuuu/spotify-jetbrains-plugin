@@ -187,8 +187,8 @@ async function testMotion(browser, browserName) {
   check(await markers() === 'running,running', `${browserName}: marcadores na tela: ${await markers()}`);
   await page.locator('#pause').check();
   check(await markers() === 'paused,paused', `${browserName}: marcadores não param: ${await markers()}`);
-  for (const selector of ['.states', '.rhythm', '.install']) {
-    await page.locator(selector).evaluate((element) => scrollTo({ top: element.offsetTop, behavior: 'instant' }));
+  for (const selector of ['.states', '.rhythm', '.backoff', '.install']) {
+    await page.locator(selector).evaluate((element) => scrollTo({ top: element.offsetTop - 80, behavior: 'instant' }));
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${OUTPUT}/motion-${browserName}-${selector.slice(1)}.png` });
   }
