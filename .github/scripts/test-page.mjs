@@ -94,7 +94,7 @@ async function openPage(browser, name, options) {
 async function loadLazyImages(page) {
   for (const image of await page.locator('img[loading=lazy]:visible').all()) {
     await image.scrollIntoViewIfNeeded();
-    await image.evaluate((element) => element.decode());
+    await image.evaluate((element) => element.complete || new Promise((resolve) => { element.onload = element.onerror = resolve; }));
   }
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
 }
